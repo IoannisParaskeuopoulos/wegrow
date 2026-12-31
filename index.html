@@ -656,11 +656,9 @@
       earthClouds: 'mazi_earth_clouds_v1'
     };
 
-    const USER_ORDER = ['giannis', 'maria', 'anna'];
+    const USER_ORDER = ['giannis'];
     const FRIENDS = {
-      giannis: { id: 'giannis', name: 'Εγώ',     short: 'Ε', color: '#433878', city: 'Αθήνα',     tz: 'Europe/Athens',    lat: 37.9838, lon: 23.7275, spotify: 'Σύνδεσε το Spotify', cityImg: 'https://placehold.co/600x240/272245/ffffff?text=City' },
-      maria:   { id: 'maria',   name: 'Φίλος 2', short: '2', color: '#C86D72', city: 'Νέα Υόρκη', tz: 'America/New_York', lat: 40.7128, lon: -74.006, spotify: 'Σύνδεσε το Spotify', cityImg: 'https://placehold.co/600x240/8E3E44/ffffff?text=City' },
-      anna:    { id: 'anna',    name: 'Φίλος 3', short: '3', color: '#3F8F85', city: 'Λονδίνο',   tz: 'Europe/London',    lat: 51.5072, lon: -0.1276, spotify: 'Σύνδεσε το Spotify', cityImg: 'https://placehold.co/600x240/26615A/ffffff?text=City' }
+      giannis: { id: 'giannis', name: 'Εγώ', short: 'Ε', color: '#433878', city: 'Αθήνα', tz: 'Europe/Athens', lat: 37.9838, lon: 23.7275, spotify: 'Σύνδεσε το Spotify', cityImg: 'https://placehold.co/600x240/272245/ffffff?text=City' }
     };
 
     const CATEGORY_META = {
@@ -741,11 +739,9 @@
     const state = {
       settings: loadJSON(STORAGE_KEYS.settings, { meetingDate: '2027-02-14', meetingPlace: 'Αθήνα' }),
       sotw: loadJSON(STORAGE_KEYS.sotw, { title: 'Σύνδεσε το Spotify σου', artist: 'Top track', picker: 'Αυτόματα', cover: 'https://placehold.co/160x160/433878/ffffff?text=♫' }),
-      moods: loadJSON(STORAGE_KEYS.moods, { giannis: 0, maria: 1, anna: 2 }),
+      moods: loadJSON(STORAGE_KEYS.moods, { giannis: 0 }),
       goals: loadJSON(STORAGE_KEYS.goals, [
-        { id: 'g1', author: 'giannis', category: 'gym', title: '16 προπονήσεις τον μήνα', current: 9, target: 16 },
-        { id: 'g2', author: 'maria', category: 'book', title: '2 βιβλία αυτόν τον μήνα', current: 1, target: 2 },
-        { id: 'g3', author: 'anna', category: 'music', title: '10 ώρες εξάσκηση κιθάρα', current: 6, target: 10 }
+        { id: 'g1', author: 'giannis', category: 'gym', title: '16 προπονήσεις τον μήνα', current: 9, target: 16 }
       ]),
       entries: loadJSON(STORAGE_KEYS.entries, []),
       events: loadJSON(STORAGE_KEYS.events, [
@@ -1033,6 +1029,7 @@
       earthGroup.add(cloudMesh);
 
       const addArc = (f1, f2, color) => {
+        if (!f1 || !f2) return;
         const a = latLonToVec3(f1.lat, f1.lon, 1.01);
         const b = latLonToVec3(f2.lat, f2.lon, 1.01);
         const mid = a.clone().add(b).multiplyScalar(0.5).normalize().multiplyScalar(1.32);
@@ -1040,8 +1037,7 @@
         const geo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(48));
         earthGroup.add(new THREE.Line(geo, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.72 })));
       };
-      addArc(FRIENDS.giannis, FRIENDS.maria, 0xFBBF24);
-      addArc(FRIENDS.giannis, FRIENDS.anna, 0x5EEAD4);
+      // Arcs will be drawn dynamically once additional real friends join
 
       const pinEls = {};
       USER_ORDER.forEach(id => {
@@ -1109,12 +1105,14 @@
             earthMat.needsUpdate = true;
           },
           undefined,
-          () => {}
+          () => {
+            console.warn(`WeGrow: Δεν βρέθηκε το texture ${url}`);
+          }
         );
       };
-      loadBundledTexture('./assets/earth_day.jpg', 'day', !!savedDay);
-      loadBundledTexture('./assets/earth_night.jpg', 'night', !!savedNight);
-      loadBundledTexture('./assets/earth_clouds.jpg', 'clouds', !!savedClouds);
+      loadBundledTexture('./assets/8k_earth_daymap.jpg', 'day', !!savedDay);
+      loadBundledTexture('./assets/8k_earth_nightmap.jpg', 'night', !!savedNight);
+      loadBundledTexture('./assets/8k_earth_clouds.jpg', 'clouds', !!savedClouds);
 
       setInterval(() => { earthUniforms.uSunDir.value = getSunDir(); }, 60000);
 
@@ -1517,7 +1515,7 @@
       const list = document.getElementById('goalsList');
       const items = state.goalFilter === 'all' ? state.goals : state.goals.filter(g => g.author === state.goalFilter);
       list.innerHTML = items.map(g => {
-        const f = FRIENDS[g.author];
+        const f = FRIENDS[g.author] || FRIENDS.giannis;
         const th = GOAL_THEMES[g.author] || GOAL_THEMES.giannis;
         const meta = CATEGORY_META[g.category] || { label: g.customCategory || 'Στόχος', icon: '', bg: '#F4F1F5', color: '#433878' };
         const pct = Math.min(100, Math.round((g.current / g.target) * 100));
