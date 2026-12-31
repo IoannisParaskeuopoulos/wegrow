@@ -530,7 +530,6 @@
       <button onclick="handleSaveSettings()" class="w-full py-2.5 rounded-xl text-white text-sm font-bold" style="background: linear-gradient(135deg, #433878 0%, #C86D72 100%);">Αποθήκευση</button>
       <div class="pt-2 border-t border-zinc-100 space-y-2">
         <p class="text-[11px] font-bold text-[#71717A]">Spotify & Προφίλ</p>
-        <input id="setSpotifyClientId" type="text" placeholder="Spotify Client ID (από developer.spotify.com)" class="w-full px-3.5 py-2 rounded-xl bg-zinc-100 text-xs font-semibold text-[#1C1829]" />
         <div class="grid grid-cols-2 gap-1.5">
           <button type="button" onclick="connectSpotify()" class="py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition">♫ Σύνδεση Spotify</button>
           <button type="button" onclick="requestLiveLocation()" class="py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[11px] font-bold transition">📍 Live GPS</button>
@@ -567,7 +566,6 @@
       <div class="space-y-2.5">
         <input id="loginName" type="text" placeholder="Το όνομά σου" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 text-sm font-semibold text-[#1C1829]" />
         <input id="loginCity" type="text" placeholder="Πόλη που βρίσκεσαι (π.χ. Αθήνα)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 text-sm font-semibold text-[#1C1829]" />
-        <input id="loginSpotifyClientId" type="text" placeholder="Spotify Client ID (προαιρετικό για live stats)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 text-xs font-semibold text-[#1C1829]" />
         <div class="grid grid-cols-2 gap-2">
           <button type="button" onclick="connectSpotify()" class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">
             ♫ Σύνδεση Spotify
@@ -639,6 +637,7 @@
   <div id="toast" class="fixed top-5 left-1/2 -translate-x-1/2 z-[100] hidden px-4 py-2.5 rounded-2xl bg-[#2E2842] text-white text-xs font-extrabold shadow-xl whitespace-nowrap"></div>
 
   <script>
+    const SPOTIFY_CLIENT_ID = 'e41247b771364abca542ed0ff6eb3333';
     const STORAGE_KEYS = {
       settings: 'mazi_settings_v2',
       sotw: 'mazi_sotw_v2',
@@ -1430,14 +1429,7 @@
     }
 
     async function connectSpotify() {
-      const loginCid = document.getElementById('loginSpotifyClientId')?.value.trim();
-      const setCid = document.getElementById('setSpotifyClientId')?.value.trim();
-      const savedCid = (() => { try { return localStorage.getItem(STORAGE_KEYS.spotifyClientId) || ''; } catch { return ''; } })();
-      const clientId = loginCid || setCid || savedCid;
-      if (!clientId) {
-        showToast('Βάλε πρώτα το Spotify Client ID σου');
-        return;
-      }
+      const clientId = SPOTIFY_CLIENT_ID;
       try { localStorage.setItem(STORAGE_KEYS.spotifyClientId, clientId); } catch {}
 
       const verifier = Array.from(crypto.getRandomValues(new Uint8Array(32)), b => ('0' + b.toString(16)).slice(-2)).join('');
@@ -1455,7 +1447,7 @@
       const code = params.get('code');
       if (!code) return;
 
-      const clientId = (() => { try { return localStorage.getItem(STORAGE_KEYS.spotifyClientId); } catch { return null; } })();
+      const clientId = SPOTIFY_CLIENT_ID;
       const verifier = (() => { try { return localStorage.getItem(STORAGE_KEYS.spotifyVerifier); } catch { return null; } })();
       if (!clientId || !verifier) return;
 
