@@ -740,9 +740,7 @@
       settings: loadJSON(STORAGE_KEYS.settings, { meetingDate: '2027-02-14', meetingPlace: 'Αθήνα' }),
       sotw: loadJSON(STORAGE_KEYS.sotw, { title: 'Σύνδεσε το Spotify σου', artist: 'Top track', picker: 'Αυτόματα', cover: 'https://placehold.co/160x160/433878/ffffff?text=♫' }),
       moods: loadJSON(STORAGE_KEYS.moods, { giannis: 0 }),
-      goals: loadJSON(STORAGE_KEYS.goals, [
-        { id: 'g1', author: 'giannis', category: 'gym', title: '16 προπονήσεις τον μήνα', current: 0, target: 16 }
-      ]),
+      goals: loadJSON(STORAGE_KEYS.goals, []),
       entries: loadJSON(STORAGE_KEYS.entries, []),
       events: loadJSON(STORAGE_KEYS.events, [
         { id: 'ev_demo', author: 'giannis', title: 'Ομαδική ταινία 🎬', note: 'Watch party', isoUtc: '2027-02-04T18:00:00.000Z', visibility: 'social' }
@@ -1514,6 +1512,13 @@
 
       const list = document.getElementById('goalsList');
       const items = state.goalFilter === 'all' ? state.goals : state.goals.filter(g => g.author === state.goalFilter);
+      if (!items.length) {
+        list.innerHTML = `<div class="p-5 rounded-2xl border border-dashed border-[#C86D72]/30 bg-white/60 text-center space-y-1">
+          <p class="text-xs font-bold text-[#1C1829]">Δεν υπάρχουν στόχοι ακόμα</p>
+          <p class="text-[11px] font-medium text-[#6F6882]">Πάτα «+ Νέος Στόχος» για να προσθέσεις τον πρώτο σου.</p>
+        </div>`;
+        return;
+      }
       list.innerHTML = items.map(g => {
         const f = FRIENDS[g.author] || FRIENDS.giannis;
         const th = GOAL_THEMES[g.author] || GOAL_THEMES.giannis;
@@ -1528,7 +1533,10 @@
                 <p class="text-[11px] font-semibold text-[#6F6882]">${f.name} · ${meta.label} · ${g.current}/${g.target}</p>
               </div>
             </div>
-            <span class="text-xs font-extrabold px-2.5 py-1 rounded-full shrink-0" style="background:${th.chip}; color:${th.text}">${pct}%</span>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <span class="text-xs font-extrabold px-2.5 py-1 rounded-full" style="background:${th.chip}; color:${th.text}">${pct}%</span>
+              <button onclick="deleteGoal('${g.id}')" class="w-6 h-6 rounded-lg bg-white/80 hover:bg-rose-50 text-[10px] font-bold text-[#C86D72] transition" title="Διαγραφή στόχου">✕</button>
+            </div>
           </div>
           <div class="w-full h-2.5 rounded-full bg-white/90 overflow-hidden shadow-inner border border-black/5">
             <div class="h-full rounded-full transition-all duration-500" style="width:${pct}%; background:${th.bar}"></div>
@@ -1539,6 +1547,13 @@
           </div>
         </div>`;
       }).join('');
+    }
+
+    function deleteGoal(id) {
+      state.goals = state.goals.filter(x => x.id !== id);
+      saveJSON(STORAGE_KEYS.goals, state.goals);
+      renderGoals();
+      showToast('Ο στόχος διαγράφηκε');
     }
 
     function decrementGoal(id) {
