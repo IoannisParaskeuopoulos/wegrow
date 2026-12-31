@@ -639,21 +639,21 @@
   <script>
     const SPOTIFY_CLIENT_ID = 'e41247b771364abca542ed0ff6eb3333';
     const STORAGE_KEYS = {
-      settings: 'mazi_settings_v2',
-      sotw: 'mazi_sotw_v2',
-      moods: 'mazi_moods_v2',
-      goals: 'mazi_goals_v2',
-      entries: 'mazi_entries_v2',
-      events: 'mazi_events_v1',
-      xp: 'wegrow_xp_v1',
-      questIdx: 'wegrow_quest_idx_v1',
-      profile: 'wegrow_profile_v1',
+      settings: 'wegrow_settings_v3',
+      sotw: 'wegrow_sotw_v3',
+      moods: 'wegrow_moods_v3',
+      goals: 'wegrow_goals_v3',
+      entries: 'wegrow_entries_v3',
+      events: 'wegrow_events_v3',
+      xp: 'wegrow_xp_v3',
+      questIdx: 'wegrow_quest_idx_v3',
+      profile: 'wegrow_profile_v3',
       spotifyClientId: 'wegrow_spotify_client_id_v1',
       spotifyToken: 'wegrow_spotify_token_v1',
       spotifyVerifier: 'wegrow_spotify_verifier_v1',
-      earthDay: 'mazi_earth_day_v1',
-      earthNight: 'mazi_earth_night_v1',
-      earthClouds: 'mazi_earth_clouds_v1'
+      earthDay: 'wegrow_earth_day_v3',
+      earthNight: 'wegrow_earth_night_v3',
+      earthClouds: 'wegrow_earth_clouds_v3'
     };
 
     const USER_ORDER = ['giannis'];
@@ -741,7 +741,7 @@
       sotw: loadJSON(STORAGE_KEYS.sotw, { title: 'Σύνδεσε το Spotify σου', artist: 'Top track', picker: 'Αυτόματα', cover: 'https://placehold.co/160x160/433878/ffffff?text=♫' }),
       moods: loadJSON(STORAGE_KEYS.moods, { giannis: 0 }),
       goals: loadJSON(STORAGE_KEYS.goals, [
-        { id: 'g1', author: 'giannis', category: 'gym', title: '16 προπονήσεις τον μήνα', current: 9, target: 16 }
+        { id: 'g1', author: 'giannis', category: 'gym', title: '16 προπονήσεις τον μήνα', current: 0, target: 16 }
       ]),
       entries: loadJSON(STORAGE_KEYS.entries, []),
       events: loadJSON(STORAGE_KEYS.events, [
@@ -1107,13 +1107,13 @@
           undefined,
           () => {
             console.warn(`WeGrow: Δεν βρέθηκε το texture ${url}`);
+            if (kind === 'day') showToast('Δεν βρέθηκε το ./assets/earth_day.jpg — έλεγξε το όνομα στον φάκελο assets/');
           }
         );
       };
-      loadBundledTexture('./assets/8k_earth_daymap.jpg', 'day', !!savedDay);
-      loadBundledTexture('./assets/8k_earth_nightmap.jpg', 'night', !!savedNight);
-      loadBundledTexture('./assets/8k_earth_clouds.jpg', 'clouds', !!savedClouds);
-
+      loadBundledTexture('./assets/earth_day.jpg', 'day', !!savedDay);
+      loadBundledTexture('./assets/earth_night.jpg', 'night', !!savedNight);
+      loadBundledTexture('./assets/earth_clouds.jpg', 'clouds', !!savedClouds);
       setInterval(() => { earthUniforms.uSunDir.value = getSunDir(); }, 60000);
 
       window.loadCustomEarthTexture = async function(event, kind = 'day') {
