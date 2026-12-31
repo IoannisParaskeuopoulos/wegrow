@@ -1,0 +1,26 @@
+name: Update Live Feed
+on:
+  schedule:
+    - cron: '0 5 * * *' # Κάθε μέρα στις 07:00 ώρα Ελλάδας
+  workflow_dispatch: # Για να το τρέχεις και χειροκίνητα με 1 κλικ
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Fetch RSS & build assets/live_feed.json
+        run: node scripts/fetch-feed.mjs
+      - name: Commit updated JSON
+        run: |
+          git config user.name "WeGrow Bot"
+          git config user.email "bot@wegrow.local"
+          git add assets/live_feed.json
+          git commit -m "chore: update live feed" || exit 0
+          git push
