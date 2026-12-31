@@ -1312,10 +1312,6 @@
     function openSettingsModal() {
       document.getElementById('setMeetingDate').value = state.settings.meetingDate;
       document.getElementById('setMeetingPlace').value = state.settings.meetingPlace;
-      const cidIn = document.getElementById('setSpotifyClientId');
-      if (cidIn) {
-        try { cidIn.value = localStorage.getItem(STORAGE_KEYS.spotifyClientId) || ''; } catch {}
-      }
       const m = document.getElementById('settingsModal');
       m.classList.remove('hidden'); m.classList.add('flex');
     }
@@ -1327,10 +1323,6 @@
       state.settings.meetingDate = document.getElementById('setMeetingDate').value || '2027-02-14';
       state.settings.meetingPlace = document.getElementById('setMeetingPlace').value.trim() || 'Αθήνα';
       saveJSON(STORAGE_KEYS.settings, state.settings);
-      const cidIn = document.getElementById('setSpotifyClientId');
-      if (cidIn && cidIn.value.trim()) {
-        try { localStorage.setItem(STORAGE_KEYS.spotifyClientId, cidIn.value.trim()); } catch {}
-      }
       updateCountdown(true); closeSettingsModal(); showToast('Ενημερώθηκαν οι ρυθμίσεις!');
     }
 
@@ -1340,12 +1332,8 @@
       const saved = loadJSON(STORAGE_KEYS.profile, null);
       const nameIn = document.getElementById('loginName');
       const cityIn = document.getElementById('loginCity');
-      const cidIn = document.getElementById('loginSpotifyClientId');
       if (nameIn && saved?.name) nameIn.value = saved.name;
       if (cityIn && saved?.city) cityIn.value = saved.city;
-      if (cidIn) {
-        try { cidIn.value = localStorage.getItem(STORAGE_KEYS.spotifyClientId) || ''; } catch {}
-      }
       const m = document.getElementById('loginModal');
       if (m) { m.classList.remove('hidden'); m.classList.add('flex'); }
     }
@@ -1371,13 +1359,9 @@
     function saveLoginProfile() {
       const name = document.getElementById('loginName').value.trim();
       const city = document.getElementById('loginCity').value.trim();
-      const cid = document.getElementById('loginSpotifyClientId').value.trim();
       if (!name) {
         showToast('Γράψε το όνομά σου πρώτα');
         return;
-      }
-      if (cid) {
-        try { localStorage.setItem(STORAGE_KEYS.spotifyClientId, cid); } catch {}
       }
       const prev = loadJSON(STORAGE_KEYS.profile, {});
       const profile = {
