@@ -801,6 +801,8 @@
         syncGlobePins();
         renderGoals();
         renderCalLegend();
+      }, err => {
+        showToast('Σφάλμα Firebase users: ' + (err?.message || 'έλεγξε τα Rules'));
       });
 
       fbDb.ref('settings').on('value', snap => {
@@ -953,16 +955,25 @@
       if (!globePinsLayerRef) return;
       globePinsLayerRef.innerHTML = '';
       globePinEls = {};
+      const seenCoords = {};
       USER_ORDER.forEach(id => {
         const f = FRIENDS[id];
         if (!f) return;
+        const key = `${Number(f.lat).toFixed(2)}_${Number(f.lon).toFixed(2)}`;
+        const dupIdx = seenCoords[key] || 0;
+        seenCoords[key] = dupIdx + 1;
+        // Spread pins slightly in a circle if multiple users share the exact same city/default coords
+        const angle = dupIdx * 1.4;
+        const radius = dupIdx === 0 ? 0 : 1.4;
+        const pinLat = f.lat + Math.sin(angle) * radius;
+        const pinLon = f.lon + Math.cos(angle) * radius;
         const el = document.createElement('div');
         el.className = 'globe-pin';
         el.title = `${f.name} • ${f.city}`;
         el.innerHTML = `<div class="pin-bubble" style="background:${f.color}">${f.short}</div><div class="pin-stem"></div><div class="pin-dot" style="background:${f.color}"></div>`;
         el.onclick = () => focusFriendOnGlobe(id);
         globePinsLayerRef.appendChild(el);
-        globePinEls[id] = { el, pos: latLonToVec3(f.lat, f.lon, 1.02) };
+        globePinEls[id] = { el, pos: latLonToVec3(pinLat, pinLon, 1.02) };
       });
     }
 
@@ -1037,12 +1048,22 @@
       if (!wrap || !canvas || typeof THREE === 'undefined') return;
 
       const scene = new THREE.Scene();
-      const camera = new THREE.PerspectiveCamera(42, wrap.clientWidth / wrap.clientHeight, 0.1, 100);
+      const initW = wrap.clientWidth || 360;
+      const initH = wrap.clientHeight || 340;
+      const camera = new THREE.PerspectiveCamera(42, initW / initH, 0.1, 100);
       camera.position.z = 2.85;
 
       const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 3));
-      renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(initW, initH);
+
+      window.addEventListener('resize', () => {
+        const w = wrap.clientWidth || 360;
+        const h = wrap.clientHeight || 340;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+      });
 
       const starGeo = new THREE.BufferGeometry();
       const starPos = [];
@@ -1112,23 +1133,56 @@
       syncGlobePins();
 
       const autoLoader = new THREE.TextureLoader();
-      autoLoader.setCrossOrigin('anonymous');
+      const maxTexSize = Math.min(4096, renderer.capabilities.maxTextureSize || 4096);
       const maxAniso = renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 4;
-      const loadBundledTexture = (url, kind) => {
-        autoLoader.load(url, tex => {
-          tex.anisotropy = maxAniso;
-          tex.minFilter = THREE.LinearMipmapLinearFilter;
-          tex.magFilter = THREE.LinearFilter;
-          tex.needsUpdate = true;
-          if (kind === 'night') earthUniforms.uNightMap.value = tex;
-          else if (kind === 'clouds') { cloudMesh.material.map = tex; cloudMesh.material.opacity = 0.55; cloudMesh.material.needsUpdate = true; }
-          else earthUniforms.uMap.value = tex;
-          earthMat.needsUpdate = true;
-        });
+      const loadBundledTexture = (fileName, kind) => {
+        const urls = [`./assets/${fileName}`, `/wegrow/assets/${fileName}`];
+        const tryUrl = idx => {
+          if (idx >= urls.length) {
+            if (kind === 'day') {
+              console.warn('All earth texture URLs failed for:', fileName);
+              showToast(`Δεν βρέθηκε το ${fileName} στο GitHub /assets/`);
+            }
+            return;
+          }
+          const url = urls[idx];
+          const img = new Image();
+          img.onload = () => {
+            let source = img;
+            const w = img.naturalWidth || img.width;
+            const h = img.naturalHeight || img.height;
+            if (w > maxTexSize || h > maxTexSize) {
+              const scale = Math.min(maxTexSize / w, maxTexSize / h);
+              const c = document.createElement('canvas');
+              c.width = Math.max(1, Math.round(w * scale));
+              c.height = Math.max(1, Math.round(h * scale));
+              c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+              source = c;
+            }
+            const tex = new THREE.Texture(source);
+            tex.anisotropy = maxAniso;
+            tex.minFilter = THREE.LinearMipmapLinearFilter;
+            tex.magFilter = THREE.LinearFilter;
+            tex.needsUpdate = true;
+            if (kind === 'night') earthUniforms.uNightMap.value = tex;
+            else if (kind === 'clouds') {
+              cloudMesh.material.map = tex;
+              cloudMesh.material.opacity = 0.55;
+              cloudMesh.material.needsUpdate = true;
+            } else {
+              earthUniforms.uMap.value = tex;
+            }
+            earthMat.needsUpdate = true;
+            console.log(`Loaded ${kind}: ${url} (${w}x${h} -> max ${maxTexSize})`);
+          };
+          img.onerror = () => tryUrl(idx + 1);
+          img.src = url;
+        };
+        tryUrl(0);
       };
-      loadBundledTexture('./assets/earth_day.jpg', 'day');
-      loadBundledTexture('./assets/earth_night.jpg', 'night');
-      loadBundledTexture('./assets/earth_clouds.jpg', 'clouds');
+      loadBundledTexture('earth_day.jpg', 'day');
+      loadBundledTexture('earth_night.jpg', 'night');
+      loadBundledTexture('earth_clouds.jpg', 'clouds');
       setInterval(() => { earthUniforms.uSunDir.value = getSunDir(); }, 60000);
 
       window.loadCustomEarthTexture = async function(event, kind = 'day') {
@@ -1326,8 +1380,15 @@
           pushMyProfileToFirebase(saved);
           showToast('Η Live τοποθεσία σου συγχρονίστηκε! 📍');
         },
-        () => showToast('Δεν δόθηκε άδεια τοποθεσίας'),
-        { enableHighAccuracy: true, timeout: 10000 }
+        err => {
+          const msg = err?.code === 1
+            ? 'Δεν δόθηκε άδεια — ενεργοποίησε την τοποθεσία στο λουκέτο του browser'
+            : err?.code === 2
+              ? 'Δεν βρέθηκε σήμα GPS'
+              : 'Έληξε ο χρόνος αναζήτησης GPS';
+          showToast(msg);
+        },
+        { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 }
       );
     }
 
@@ -1345,7 +1406,14 @@
       window.location.href = `https://accounts.spotify.com/authorize?client_id=${encodeURIComponent(SPOTIFY_CLIENT_ID)}&response_type=code&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scope)}&code_challenge_method=S256&code_challenge=${encodeURIComponent(challenge)}`;
     }
     async function handleSpotifyCallback() {
-      const code = new URLSearchParams(window.location.search).get('code');
+      const params = new URLSearchParams(window.location.search);
+      const spErr = params.get('error');
+      if (spErr) {
+        showToast('Spotify error: ' + spErr);
+        window.history.replaceState({}, document.title, window.location.pathname);
+        return;
+      }
+      const code = params.get('code');
       if (!code) return;
       const verifier = (() => { try { return localStorage.getItem(STORAGE_KEYS.spotifyVerifier); } catch { return null; } })();
       if (!verifier) return;
@@ -1361,6 +1429,8 @@
           window.history.replaceState({}, document.title, window.location.pathname);
           await fetchSpotifyPersonalStats();
           showToast('Συνδέθηκε το Spotify σου! ♫');
+        } else {
+          showToast('Spotify token error: ' + (data.error_description || data.error || 'άγνωστο'));
         }
       } catch { showToast('Αποτυχία σύνδεσης Spotify'); }
     }
