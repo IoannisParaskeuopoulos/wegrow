@@ -1,0 +1,2163 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>WeGrow — Shared Space</title>
+  <!-- PWA Meta Tags (for Add to Home Screen full-screen app experience) -->
+  <meta name="theme-color" content="#272245" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="WeGrow" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-cream: #F5F2F6;
+      --card-bg: #FFFFFF;
+      --text-main: #1C1829;
+      --text-soft: #6F6882;
+      --giannis: #433878; /* Μωβ σκούρο μπλε */
+      --maria: #C86D72;   /* Σάπιο μήλο */
+      --anna: #3F8F85;    /* Sage teal */
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(180deg, #F6F1F4 0%, #F2F0F7 48%, #EEF4F4 100%);
+      color: var(--text-main);
+      min-height: 100vh;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+    h1, h2, h3, .font-display { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; letter-spacing: -0.02em; }
+    .soft-card {
+      background: rgba(255, 255, 255, 0.94);
+      border-radius: 20px;
+      box-shadow: 0 6px 22px rgba(67, 56, 120, 0.06);
+      border: 1px solid rgba(200, 109, 114, 0.14);
+    }
+    .cd-fade { transition: opacity 0.55s ease, transform 0.55s ease, filter 0.55s ease; }
+    .cd-fade.is-changing { opacity: 0; transform: translateY(6px); filter: blur(3px); }
+    .globe-wrap {
+      position: relative;
+      width: 100%;
+      height: 340px;
+      border-radius: 16px;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 45%, #0c1428 0%, #03060f 75%, #010205 100%);
+      touch-action: none;
+      cursor: grab;
+    }
+    .globe-wrap:active { cursor: grabbing; }
+    #globeCanvas { width: 100%; height: 100%; display: block; }
+    .globe-pin {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      pointer-events: auto;
+      cursor: pointer;
+      transition: opacity 0.2s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 15;
+    }
+    .globe-pin:hover { transform: translate(-50%, -108%) scale(1.1); }
+    .pin-bubble {
+      width: 30px;
+      height: 30px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 800;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.45);
+      border: 2.5px solid #fff;
+      position: relative;
+    }
+    .pin-stem {
+      width: 0;
+      height: 0;
+      border-left: 5px solid transparent;
+      border-right: 5px solid transparent;
+      border-top: 6px solid #fff;
+      margin: -1px auto 0;
+    }
+    .pin-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      margin: 1px auto 0;
+      border: 1.5px solid #fff;
+      box-shadow: 0 0 8px rgba(255,255,255,0.65);
+    }
+    .cal-cell {
+      aspect-ratio: 1 / 1;
+      border-radius: 14px;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .cal-cell:active { transform: scale(0.94); }
+    .floating-emoji {
+      position: fixed;
+      pointer-events: none;
+      font-size: 24px;
+      z-index: 999;
+      animation: floatUp 1.6s ease-out forwards;
+    }
+    @keyframes floatUp {
+      0% { transform: translateY(0) scale(0.8); opacity: 1; }
+      100% { transform: translateY(-130px) scale(1.35); opacity: 0; }
+    }
+    .bottom-nav {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(92vw, 410px);
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(16px);
+      border-radius: 20px;
+      box-shadow: 0 10px 30px rgba(67, 56, 120, 0.12);
+      border: 1px solid rgba(200, 109, 114, 0.16);
+      z-index: 40;
+    }
+    .nav-btn.active { color: #FFFFFF; background: linear-gradient(135deg, #433878 0%, #9E546D 100%); }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Dynamic Night Theme (Deep Purple + Rotten Apple + Shooting Stars) */
+    body {
+      transition: background 0.8s ease, color 0.6s ease;
+    }
+    body.theme-night {
+      background: linear-gradient(180deg, #181227 0%, #331F36 32%, #5B2B3D 68%, #6E3345 100%);
+      color: #F4EFF7;
+    }
+    body.theme-night .soft-card {
+      background: rgba(33, 25, 52, 0.82) !important;
+      border-color: rgba(200, 109, 114, 0.24) !important;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+      backdrop-filter: blur(12px);
+    }
+    body.theme-night .bottom-nav {
+      background: rgba(28, 21, 44, 0.9);
+      border-color: rgba(200, 109, 114, 0.24);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+    body.theme-night .nav-btn:not(.active) { color: #B9B0CC; }
+    body.theme-night h2,
+    body.theme-night h3,
+    body.theme-night #sotwTitle,
+    body.theme-night #selectedDayTitle,
+    body.theme-night #calMonthLabel {
+      color: #F4EFF7 !important;
+    }
+    body.theme-night .text-\[\#1C1829\],
+    body.theme-night .text-\[\#2E2842\] {
+      color: #F4EFF7 !important;
+    }
+    body.theme-night .text-\[\#6F6882\],
+    body.theme-night .text-\[\#756B8A\] {
+      color: #C2B7D4 !important;
+    }
+    /* Keep dark readable text inside light goal cards & light modals in night mode */
+    body.theme-night #goalsList > div .text-\[\#1C1829\],
+    body.theme-night #goalsList > div .text-\[\#2E2842\],
+    body.theme-night #globeFriendChips .text-\[\#2E2842\],
+    body.theme-night .bg-white .text-\[\#1C1829\],
+    body.theme-night .bg-white .text-\[\#2E2842\],
+    body.theme-night .bg-slate-50\/90 .text-\[\#1C1829\] {
+      color: #1C1829 !important;
+    }
+    body.theme-night #goalsList > div .text-\[\#6F6882\],
+    body.theme-night #goalsList > div .text-\[\#756B8A\],
+    body.theme-night #globeFriendChips .text-\[\#756B8A\],
+    body.theme-night .bg-white .text-\[\#6F6882\],
+    body.theme-night .bg-white .text-\[\#756B8A\],
+    body.theme-night .bg-slate-50\/90 .text-\[\#6F6882\] {
+      color: #5C546E !important;
+    }
+    body.theme-night .cal-cell:not([style*="background-image"]) {
+      background: rgba(255, 255, 255, 0.06) !important;
+      color: #F4EFF7 !important;
+      border-color: rgba(255, 255, 255, 0.08) !important;
+    }
+    body.theme-night .bg-white input,
+    body.theme-night .bg-white select,
+    body.theme-night .bg-white textarea {
+      color: #1C1829 !important;
+    }
+    body.theme-night .bg-white input::placeholder,
+    body.theme-night .bg-white textarea::placeholder {
+      color: #6F6882 !important;
+    }
+    #nightSky {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      overflow: hidden;
+      opacity: 0;
+      transition: opacity 0.9s ease;
+    }
+    body.theme-night #nightSky { opacity: 1; }
+    .shooting-star {
+      position: absolute;
+      width: 110px;
+      height: 2px;
+      background: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,220,224,0.85) 60%, #FFFFFF 100%);
+      border-radius: 999px;
+      opacity: 0;
+      transform: rotate(32deg);
+      animation: shoot 1.6s ease-out forwards;
+      filter: drop-shadow(0 0 6px rgba(255, 220, 224, 0.7));
+    }
+    @keyframes shoot {
+      0% { opacity: 0; transform: translate3d(0, 0, 0) rotate(32deg) scaleX(0.4); }
+      15% { opacity: 0.95; }
+      100% { opacity: 0; transform: translate3d(260px, 165px, 0) rotate(32deg) scaleX(1.1); }
+    }
+  </style>
+</head>
+<body class="pb-28">
+  <div id="nightSky" aria-hidden="true"></div>
+  <div class="relative z-10 max-w-md mx-auto px-4 pt-5 pb-6 space-y-4">
+
+    <!-- Header -->
+    <header class="flex items-center justify-between px-0.5">
+      <div>
+        <h1 class="text-xl font-extrabold tracking-tight" style="background: linear-gradient(135deg, #272245 0%, #C86D72 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">WeGrow</h1>
+        <p id="headerSubtitle" class="text-[11px] font-semibold text-[#6F6882] tracking-wide">Shared Space</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="themeToggleBtn" onclick="toggleThemeManual()" class="w-9 h-9 rounded-xl bg-white/90 border border-[#C86D72]/20 shadow-sm hover:bg-rose-50/40 transition flex items-center justify-center text-sm" title="Εναλλαγή ημέρας / νύχτας">
+          🌙
+        </button>
+        <button onclick="openSettingsModal()" class="w-9 h-9 rounded-xl bg-white border border-[#C86D72]/20 shadow-sm hover:bg-rose-50/40 transition flex items-center justify-center text-[#433878]" title="Ρυθμίσεις">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Views -->
+    <main>
+      <!-- TAB: HOME -->
+      <section id="tab-home" class="space-y-4">
+        <!-- Clean Dynamic Countdown Card -->
+        <div onclick="cycleCountdownManual()" class="soft-card p-5 cursor-pointer select-none relative overflow-hidden" style="background: linear-gradient(135deg, #272245 0%, #433878 46%, #A65367 84%, #C86D72 100%); color: #fff; border: none;">
+          <div id="cdContent" class="cd-fade relative z-10 text-center py-1 space-y-1">
+            <p id="cdTag" class="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/75">Επόμενη συνάντηση</p>
+            <div id="cdValue" class="text-4xl sm:text-5xl font-extrabold tracking-tight leading-none py-0.5 tabular-nums">--</div>
+            <p id="cdLabel" class="text-sm font-semibold text-white/95">φόρτωση...</p>
+            <p id="cdSub" class="text-[11px] text-white/70 pt-0.5">Πάτα για επόμενη κάρτα</p>
+            <a id="cdLink" href="#" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="hidden inline-flex items-center gap-1 mt-1.5 px-3 py-1 rounded-full bg-white/15 hover:bg-white/25 text-white text-[11px] font-semibold transition">
+              Άνοιγμα ↗
+            </a>
+          </div>
+        </div>
+
+        <!-- Live 3D Earth Globe -->
+        <div class="soft-card p-2.5 space-y-2.5">
+          <div class="flex items-center justify-between px-1.5 pt-0.5">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-zinc-500">Live Globe</h2>
+            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600">Real-time daylight</span>
+          </div>
+
+          <div class="globe-wrap" id="globeWrap">
+            <canvas id="globeCanvas"></canvas>
+            <div id="globePinsLayer" class="absolute inset-0 pointer-events-none"></div>
+
+            <!-- Zoom Controls (Top Left) -->
+            <div class="absolute top-2.5 left-2.5 flex flex-col gap-1 z-20">
+              <button onclick="zoomGlobe(-0.42)" class="w-7 h-7 rounded-lg bg-black/50 hover:bg-black/75 text-white font-semibold text-sm backdrop-blur-md border border-white/15 flex items-center justify-center transition">+</button>
+              <button onclick="zoomGlobe(0.42)" class="w-7 h-7 rounded-lg bg-black/50 hover:bg-black/75 text-white font-semibold text-sm backdrop-blur-md border border-white/15 flex items-center justify-center transition">−</button>
+            </div>
+
+            <!-- Reset Zoom (Top Right) -->
+            <button onclick="resetGlobeView()" class="absolute top-2.5 right-2.5 z-20 px-2.5 py-1 rounded-lg bg-black/50 hover:bg-black/75 text-white text-[10px] font-semibold backdrop-blur-md border border-white/15 transition">
+              Reset
+            </button>
+
+            <!-- Minimal Friend Mini-Card (Apple Find My style) -->
+            <div id="miniFriendCard" class="hidden absolute bottom-2.5 left-2.5 right-2.5 z-30 rounded-2xl overflow-hidden shadow-2xl border border-white/20 backdrop-blur-md bg-black/65">
+              <div class="relative h-24 w-full">
+                <img id="mfcCityImg" src="" alt="City" onerror="this.onerror=null;this.src='https://placehold.co/600x240/272245/ffffff?text=City';" class="w-full h-full object-cover" />
+                <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent"></div>
+                <button onclick="closeFriendSheet()" class="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/45 hover:bg-black/70 text-white text-xs font-bold flex items-center justify-center backdrop-blur-sm">✕</button>
+                <div class="absolute bottom-2 left-3 right-3 flex items-end justify-between gap-2 text-white">
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5">
+                      <span id="mfcDot" class="w-2 h-2 rounded-full shrink-0"></span>
+                      <p id="mfcName" class="text-xs font-bold truncate">Όνομα</p>
+                      <span id="mfcTime" class="text-[10px] text-white/75 font-medium">• 00:00</span>
+                    </div>
+                    <p id="mfcCity" class="text-[11px] font-medium text-white/85 truncate">Πόλη</p>
+                  </div>
+                </div>
+              </div>
+              <div class="px-3 py-2 flex items-center justify-between gap-2 text-white">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="text-emerald-400 text-xs shrink-0">♫</span>
+                  <div class="min-w-0">
+                    <p class="text-[9px] uppercase tracking-wider text-white/60 font-semibold">Τελευταίο κομμάτι</p>
+                    <p id="mfcSpotify" class="text-[11px] font-semibold truncate">—</p>
+                  </div>
+                </div>
+                <button onclick="sendFriendWave()" class="shrink-0 px-2.5 py-1 rounded-full bg-white/15 hover:bg-white/25 text-[10px] font-semibold transition">Wave 👋</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Friend Focus Chips -->
+          <div id="globeFriendChips" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 px-0.5"></div>
+        </div>
+
+        <!-- Song of the Week -->
+        <div class="soft-card p-4 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <img id="sotwCover" src="https://placehold.co/160x160/433878/ffffff?text=♫" alt="Album Cover" onerror="this.onerror=null;this.src='https://placehold.co/160x160/C86D72/ffffff?text=♫';" class="w-12 h-12 rounded-xl object-cover shrink-0 shadow-sm border border-[#C86D72]/20" />
+            <div class="min-w-0">
+              <p class="text-[10px] font-bold uppercase tracking-wider text-[#C86D72]">Τραγούδι της Εβδομάδας (Spotify Stats)</p>
+              <p id="sotwTitle" class="text-sm font-bold text-[#1C1829] truncate">Σύνδεσε το Spotify σου</p>
+              <p id="sotwArtist" class="text-xs font-medium text-[#6F6882] truncate">Top track · <span id="sotwPicker">Αυτόματα</span></p>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button onclick="connectSpotify()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition">Spotify</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: PROGRESS (Στόχοι) -->
+      <section id="tab-progress" class="hidden space-y-4">
+        <!-- Team XP & Comfort Zone Quest -->
+        <div class="soft-card p-4 space-y-3 relative overflow-hidden" style="background: linear-gradient(135deg, #272245 0%, #433878 52%, #9E546D 100%); color: #fff; border: none;">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <p class="text-[10px] font-bold uppercase tracking-[0.14em] text-white/75">Weekly Challenge</p>
+              <p id="xpLevelLabel" class="text-sm font-extrabold">Level 1 · 0 / 200 XP</p>
+            </div>
+            <button onclick="rerollQuest()" class="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-[11px] font-semibold transition">Άλλο</button>
+          </div>
+          <div class="w-full h-2 rounded-full bg-white/20 overflow-hidden">
+            <div id="xpProgressBar" class="h-full rounded-full transition-all duration-500" style="width: 0%; background: linear-gradient(90deg, #FBBF24 0%, #F472B6 100%);"></div>
+          </div>
+          <div class="p-3 rounded-2xl bg-white/10 border border-white/15 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <p id="questTitle" class="text-sm font-bold leading-snug">Φόρτωση...</p>
+              <span id="questXpBadge" class="shrink-0 px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-200 text-[10px] font-extrabold">+80 XP</span>
+            </div>
+            <p id="questDetail" class="text-[11px] text-white/80">—</p>
+          </div>
+          <button onclick="completeCurrentQuest()" class="w-full py-2.5 rounded-xl bg-white text-[#272245] text-xs font-extrabold shadow-sm hover:bg-white/90 transition active:scale-95">
+            Ολοκληρώθηκε (+XP)
+          </button>
+        </div>
+
+        <!-- Personal Goals & Progress Bars -->
+        <div class="soft-card p-4 space-y-3.5" style="background: linear-gradient(180deg, #FFFFFF 0%, #FAF5F6 100%); border: 1px solid rgba(200, 109, 114, 0.22);">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-extrabold text-[#1C1829]">Οι Στόχοι μας</h2>
+              <p class="text-[11px] font-medium text-[#6F6882]">Ανέβασε φωτό απόδειξης για να ανέβει η μπάρα</p>
+            </div>
+            <button onclick="openNewGoalModal()" class="px-3.5 py-2 rounded-xl text-white text-xs font-bold shadow-sm hover:opacity-95 transition active:scale-95" style="background: linear-gradient(135deg, #433878 0%, #C86D72 100%);">
+              + Νέος Στόχος
+            </button>
+          </div>
+          <div id="goalMemberFilters" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar"></div>
+          <div id="goalsList" class="space-y-3"></div>
+        </div>
+
+        <!-- Progress Feed -->
+        <div class="space-y-3">
+          <div class="flex items-center justify-between px-1">
+            <h3 class="text-sm font-extrabold text-[#1C1829]">Πρόσφατες Στιγμές</h3>
+            <div id="feedCategoryFilters" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar"></div>
+          </div>
+          <div id="feedList" class="space-y-3"></div>
+        </div>
+      </section>
+
+      <!-- TAB: CALENDAR (Ημερολόγιο) -->
+      <section id="tab-calendar" class="hidden space-y-4">
+        <div class="soft-card p-4 space-y-3.5" style="background: linear-gradient(180deg, #FFFFFF 0%, #FBF5F6 100%); border: 1px solid rgba(200, 109, 114, 0.22);">
+          <div class="flex items-center justify-between">
+            <button onclick="changeMonth(-1)" class="w-9 h-9 rounded-xl bg-white hover:bg-rose-50/70 border border-[#C86D72]/20 font-extrabold text-[#433878] shadow-sm transition">‹</button>
+            <div class="text-center">
+              <h2 id="calMonthLabel" class="text-base font-extrabold text-[#1C1829]">Μήνας</h2>
+              <p class="text-[10px] font-semibold text-[#6F6882]">🇬🇷 Ελλάδα & 🇺🇸 ΗΠΑ • Αργίες & Στιγμές</p>
+            </div>
+            <button onclick="changeMonth(1)" class="w-9 h-9 rounded-xl bg-white hover:bg-rose-50/70 border border-[#C86D72]/20 font-extrabold text-[#433878] shadow-sm transition">›</button>
+          </div>
+          <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-extrabold text-[#6F6882] pt-1">
+            <div>ΔΕΥ</div><div>ΤΡΙ</div><div>ΤΕΤ</div><div>ΠΕΜ</div><div>ΠΑΡ</div><div class="text-[#C86D72]">ΣΑΒ</div><div class="text-[#C86D72]">ΚΥΡ</div>
+          </div>
+          <div id="calGrid" class="grid grid-cols-7 gap-1.5"></div>
+          <div class="flex flex-wrap items-center justify-center gap-3 pt-1 text-[10px] font-bold text-[#6F6882]">
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full" style="background: var(--giannis)"></span>Εγώ</span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full" style="background: var(--maria)"></span>Φίλος 2</span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full" style="background: var(--anna)"></span>Φίλος 3</span>
+            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-sm bg-[#C86D72]/80"></span>Αργία / Γιορτή</span>
+          </div>
+        </div>
+
+        <div class="soft-card p-4 space-y-3" style="background: linear-gradient(180deg, #FFFFFF 0%, #F7F5FA 100%); border: 1px solid rgba(67, 56, 120, 0.14);">
+          <div class="flex items-center justify-between gap-2">
+            <h3 id="selectedDayTitle" class="text-sm font-extrabold text-[#1C1829]">Επιλεγμένη ημέρα</h3>
+            <div class="flex items-center gap-1.5">
+              <span id="selectedDayCount" class="text-[10px] font-bold px-2.5 py-1 rounded-full bg-[#433878]/10 text-[#433878]"></span>
+              <button onclick="openNewEventModal()" class="px-2.5 py-1 rounded-full text-white text-[10px] font-bold shadow-sm hover:opacity-95 transition active:scale-95" style="background: linear-gradient(135deg, #433878 0%, #C86D72 100%);">+ Event</button>
+            </div>
+          </div>
+          <div id="selectedDayHolidays" class="hidden space-y-1.5"></div>
+          <div id="selectedDaySharedEvents" class="space-y-2"></div>
+          <div id="selectedDayEvents" class="space-y-3"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Bottom Navigation -->
+  <nav class="bottom-nav px-2 py-1.5 flex items-center justify-around gap-1">
+    <button onclick="switchTab('progress')" id="nav-progress" class="nav-btn flex-1 py-2 rounded-xl text-[11px] font-semibold flex flex-col items-center gap-0.5 text-[#71717A] transition">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+      <span>Στόχοι</span>
+    </button>
+    <button onclick="switchTab('home')" id="nav-home" class="nav-btn active flex-1 py-2 rounded-xl text-[11px] font-semibold flex flex-col items-center gap-0.5 transition">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+      <span>Αρχική</span>
+    </button>
+    <button onclick="switchTab('calendar')" id="nav-calendar" class="nav-btn flex-1 py-2 rounded-xl text-[11px] font-semibold flex flex-col items-center gap-0.5 text-[#71717A] transition">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+      <span>Ημερολόγιο</span>
+    </button>
+  </nav>
+
+  <!-- Friend Details Sheet Modal -->
+  <div id="friendSheet" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 hidden items-end sm:items-center justify-center p-4" onclick="if(event.target===this) closeFriendSheet()">
+    <div class="bg-white w-full max-w-sm rounded-3xl p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div id="fsAvatar" class="w-12 h-12 rounded-2xl flex items-center justify-center text-white text-xl font-extrabold shadow-sm">Ε</div>
+          <div>
+            <h3 id="fsName" class="text-lg font-extrabold text-[#2E2842]">Όνομα</h3>
+            <p id="fsCity" class="text-xs font-semibold text-[#756B8A]">Πόλη • Ώρα</p>
+          </div>
+        </div>
+        <button onclick="closeFriendSheet()" class="w-8 h-8 rounded-full bg-slate-100 font-bold text-slate-600">✕</button>
+      </div>
+      <div class="p-3.5 rounded-2xl bg-slate-50 flex items-center justify-between">
+        <div>
+          <p class="text-[10px] font-extrabold uppercase text-[#756B8A]">Mood τώρα</p>
+          <p id="fsMoodText" class="text-sm font-extrabold text-[#2E2842]">Χαλαρά</p>
+        </div>
+        <button onclick="cycleActiveFriendMood()" class="px-3 py-1.5 rounded-xl bg-white shadow-sm text-xs font-extrabold text-[#433878]">Αλλαγή mood</button>
+      </div>
+      <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-100">
+        <p class="text-[10px] font-extrabold uppercase text-emerald-700">🎧 Spotify Live</p>
+        <p id="fsSpotify" class="text-sm font-extrabold text-emerald-950 mt-0.5">—</p>
+      </div>
+      <button onclick="sendFriendWave()" class="w-full py-3 rounded-2xl text-white font-extrabold text-sm shadow-md transition active:scale-95" style="background: linear-gradient(135deg, #433878, #C86D72);">
+        👋 Στείλε «Σε σκέφτομαι!»
+      </button>
+    </div>
+  </div>
+
+  <!-- Photo Proof Check-in Modal -->
+  <div id="checkinModal" class="fixed inset-0 bg-black/45 backdrop-blur-sm z-50 hidden items-center justify-center p-4" onclick="if(event.target===this) closeCheckinModal()">
+    <div class="bg-white w-full max-w-sm rounded-3xl p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-[#2E2842]">📸 Check-in με φωτογραφία</h3>
+        <button onclick="closeCheckinModal()" class="w-8 h-8 rounded-full bg-slate-100 font-bold text-slate-600">✕</button>
+      </div>
+      <p id="checkinGoalLabel" class="text-xs font-bold text-[#756B8A]">Στόχος</p>
+      <label class="block w-full h-44 rounded-2xl border-2 border-dashed border-indigo-200 bg-indigo-50/40 cursor-pointer overflow-hidden relative flex items-center justify-center">
+        <img id="checkinPreview" class="hidden w-full h-full object-cover" alt="Preview" />
+        <span id="checkinPlaceholder" class="text-xs font-extrabold text-[#433878] text-center px-4">Πάτα εδώ για να ανεβάσεις φωτογραφία απόδειξης</span>
+        <input type="file" accept="image/*" class="hidden" onchange="handleCheckinPhoto(event)" />
+      </label>
+      <input id="checkinNote" type="text" placeholder="Μικρή σημείωση (προαιρετικό)..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 text-sm font-semibold outline-none focus:ring-2 focus:ring-[#433878]" />
+      <button id="checkinSubmitBtn" onclick="submitGoalCheckin()" disabled class="w-full py-3 rounded-2xl bg-[#433878] text-white text-sm font-extrabold disabled:opacity-40 transition">
+        Καταχώρηση & +1 στη μπάρα
+      </button>
+    </div>
+  </div>
+
+  <!-- New Goal Modal -->
+  <div id="newGoalModal" class="fixed inset-0 bg-black/45 backdrop-blur-sm z-50 hidden items-center justify-center p-4" onclick="if(event.target===this) closeNewGoalModal()">
+    <div class="bg-white w-full max-w-sm rounded-3xl p-5 space-y-3 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-[#2E2842]">Νέος Στόχος</h3>
+        <button onclick="closeNewGoalModal()" class="w-8 h-8 rounded-full bg-slate-100 font-bold text-slate-600">✕</button>
+      </div>
+      <select id="ngAuthor" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 text-sm font-bold text-[#1C1829]">
+        <option value="giannis">Εγώ</option>
+        <option value="maria">Φίλος 2</option>
+        <option value="anna">Φίλος 3</option>
+      </select>
+      <select id="ngCategory" onchange="toggleCustomGoalCategory()" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 text-sm font-bold text-[#1C1829]">
+        <option value="gym">Γυμναστήριο</option>
+        <option value="book">Διάβασμα / Βιβλίο</option>
+        <option value="music">Μουσική / Κιθάρα</option>
+        <option value="photo">Φωτογραφία / Στιγμές</option>
+        <option value="custom">Άλλο (δική μου κατηγορία)</option>
+      </select>
+      <input id="ngCustomCategory" type="text" placeholder="Γράψε κατηγορία (π.χ. Κολύμβηση, Κώδικας, Ταξίδι)" class="hidden w-full px-3.5 py-2.5 rounded-xl bg-slate-100 text-sm font-semibold text-[#1C1829]" />
+      <input id="ngTitle" type="text" placeholder="π.χ. 20 προπονήσεις τον μήνα" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 text-sm font-semibold text-[#1C1829]" />
+      <input id="ngTarget" type="number" min="1" value="10" placeholder="Στόχος (αριθμός)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 text-sm font-semibold text-[#1C1829]" />
+      <button onclick="saveNewGoal()" class="w-full py-3 rounded-2xl text-white text-sm font-extrabold shadow-sm" style="background: linear-gradient(135deg, #433878 0%, #C86D72 100%);">Αποθήκευση Στόχου</button>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="fixed inset-0 bg-black/45 backdrop-blur-sm z-50 hidden items-center justify-center p-4" onclick="if(event.target===this) closeSettingsModal()">
+    <div class="bg-white w-full max-w-sm rounded-2xl p-5 space-y-3 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-[#18181B]">Ρυθμίσεις</h3>
+        <button onclick="closeSettingsModal()" class="w-8 h-8 rounded-lg bg-zinc-100 font-bold text-zinc-600">✕</button>
+      </div>
+      <label class="block text-xs font-semibold text-[#71717A]">Ημερομηνία επόμενης συνάντησης</label>
+      <input id="setMeetingDate" type="date" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-100 text-sm font-semibold text-[#1C1829]" />
+      <label class="block text-xs font-semibold text-[#71717A]">Τοποθεσία / Τίτλος</label>
+      <input id="setMeetingPlace" type="text" placeholder="π.χ. Αθήνα" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-100 text-sm font-semibold text-[#1C1829]" />
+      <button onclick="handleSaveSettings()" class="w-full py-2.5 rounded-xl text-white text-sm font-bold" style="background: linear-gradient(135deg, #433878 0%, #C86D72 100%);">Αποθήκευση</button>
+      <div class="pt-2 border-t border-zinc-100 space-y-2">
+        <p class="text-[11px] font-bold text-[#71717A]">Spotify & Προφίλ</p>
+        <input id="setSpotifyClientId" type="text" placeholder="Spotify Client ID (από developer.spotify.com)" class="w-full px-3.5 py-2 rounded-xl bg-zinc-100 text-xs font-semibold text-[#1C1829]" />
+        <div class="grid grid-cols-2 gap-1.5">
+          <button type="button" onclick="connectSpotify()" class="py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition">♫ Σύνδεση Spotify</button>
+          <button type="button" onclick="requestLiveLocation()" class="py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[11px] font-bold transition">📍 Live GPS</button>
+        </div>
+        <button type="button" onclick="openLoginModal(true)" class="w-full py-2 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-[#1C1829] text-[11px] font-bold transition">Αλλαγή ονόματος / χρήστη</button>
+      </div>
+      <div class="pt-2 border-t border-zinc-100 space-y-2">
+        <p class="text-[11px] font-bold text-[#71717A]">Earth Textures (προαιρετικό)</p>
+        <div class="grid grid-cols-3 gap-1.5">
+          <label class="py-1.5 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-[10px] font-bold text-center text-[#1C1829] cursor-pointer">
+            ☀️ Day
+            <input type="file" accept="image/*" class="hidden" onchange="loadCustomEarthTexture(event, 'day')" />
+          </label>
+          <label class="py-1.5 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-[10px] font-bold text-center text-[#1C1829] cursor-pointer">
+            🌙 Night
+            <input type="file" accept="image/*" class="hidden" onchange="loadCustomEarthTexture(event, 'night')" />
+          </label>
+          <label class="py-1.5 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-[10px] font-bold text-center text-[#1C1829] cursor-pointer">
+            ☁️ Clouds
+            <input type="file" accept="image/*" class="hidden" onchange="loadCustomEarthTexture(event, 'clouds')" />
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- First-time Login / Onboarding Modal -->
+  <div id="loginModal" class="fixed inset-0 bg-[#181227]/75 backdrop-blur-md z-[90] hidden items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-3xl p-6 space-y-4 shadow-2xl">
+      <div class="text-center space-y-1">
+        <h2 class="text-xl font-extrabold" style="background: linear-gradient(135deg, #272245 0%, #C86D72 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">Καλώς ήρθες στο WeGrow</h2>
+        <p class="text-xs font-semibold text-[#6F6882]">Γράψε το όνομά σου για να δημιουργήσεις το προφίλ σου</p>
+      </div>
+      <div class="space-y-2.5">
+        <input id="loginName" type="text" placeholder="Το όνομά σου" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 text-sm font-semibold text-[#1C1829]" />
+        <input id="loginCity" type="text" placeholder="Πόλη που βρίσκεσαι (π.χ. Αθήνα)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 text-sm font-semibold text-[#1C1829]" />
+        <input id="loginSpotifyClientId" type="text" placeholder="Spotify Client ID (προαιρετικό για live stats)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 text-xs font-semibold text-[#1C1829]" />
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="connectSpotify()" class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">
+            ♫ Σύνδεση Spotify
+          </button>
+          <button type="button" onclick="requestLiveLocation()" class="py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold border border-emerald-200 transition">
+            📍 Live GPS
+          </button>
+        </div>
+      </div>
+      <button onclick="saveLoginProfile()" class="w-full py-3 rounded-2xl text-white text-sm font-extrabold shadow-md transition active:scale-95" style="background: linear-gradient(135deg, #433878 0%, #C86D72 100%);">
+        Είσοδος στο WeGrow
+      </button>
+    </div>
+  </div>
+
+  <!-- New Shared Event Modal -->
+  <div id="newEventModal" class="fixed inset-0 bg-black/45 backdrop-blur-sm z-50 hidden items-center justify-center p-4" onclick="if(event.target===this) closeNewEventModal()">
+    <div class="bg-white w-full max-w-sm rounded-3xl p-5 space-y-3 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-[#2E2842]">📅 Νέο Κοινό Event</h3>
+        <button onclick="closeNewEventModal()" class="w-8 h-8 rounded-full bg-slate-100 font-bold text-slate-600">✕</button>
+      </div>
+      <input id="evTitle" type="text" placeholder="π.χ. Ομαδική ταινία 🎬" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 text-sm font-semibold text-[#1C1829]" />
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="block text-[10px] font-bold text-[#756B8A] mb-1">Ημερομηνία</label>
+          <input id="evDate" type="date" class="w-full px-3 py-2 rounded-xl bg-slate-100 text-xs font-semibold text-[#1C1829]" />
+        </div>
+        <div>
+          <label class="block text-[10px] font-bold text-[#756B8A] mb-1">Ώρα</label>
+          <input id="evTime" type="time" value="20:00" class="w-full px-3 py-2 rounded-xl bg-slate-100 text-xs font-semibold text-[#1C1829]" />
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="block text-[10px] font-bold text-[#756B8A] mb-1">Ζώνη ώρας</label>
+          <select id="evTz" class="w-full px-3 py-2 rounded-xl bg-slate-100 text-xs font-bold text-[#1C1829]">
+            <option value="Europe/Athens">🇬🇷 Ελλάδα (Αθήνα)</option>
+            <option value="America/New_York">🇺🇸 ΗΠΑ (Ν. Υόρκη)</option>
+            <option value="Europe/London">🇬🇧 Αγγλία (Λονδίνο)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-[10px] font-bold text-[#756B8A] mb-1">Ποιος το βάζει</label>
+          <select id="evAuthor" class="w-full px-3 py-2 rounded-xl bg-slate-100 text-xs font-bold text-[#1C1829]">
+            <option value="giannis">Εγώ</option>
+            <option value="maria">Φίλος 2</option>
+            <option value="anna">Φίλος 3</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="block text-[10px] font-bold text-[#756B8A] mb-1">Ορατότητα</label>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" id="evVisSocial" onclick="setEventVisibility('social')" class="py-2 rounded-xl text-xs font-bold border transition bg-[#433878] text-white border-[#433878]">
+            👥 Κοινωνικό (Όλοι)
+          </button>
+          <button type="button" id="evVisPersonal" onclick="setEventVisibility('personal')" class="py-2 rounded-xl text-xs font-bold border transition bg-slate-100 text-[#6F6882] border-transparent">
+            🔒 Προσωπικό (Μόνο εγώ)
+          </button>
+        </div>
+      </div>
+      <input id="evNote" type="text" placeholder="Link ή σημείωση (προαιρετικό)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 text-xs font-semibold text-[#1C1829]" />
+      <button onclick="saveNewEvent()" class="w-full py-3 rounded-2xl text-white text-sm font-extrabold shadow-sm" style="background: linear-gradient(135deg, #433878 0%, #C86D72 100%);">Αποθήκευση & Υπολογισμός Ωρών</button>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed top-5 left-1/2 -translate-x-1/2 z-[100] hidden px-4 py-2.5 rounded-2xl bg-[#2E2842] text-white text-xs font-extrabold shadow-xl whitespace-nowrap"></div>
+
+  <script>
+    const STORAGE_KEYS = {
+      settings: 'mazi_settings_v2',
+      sotw: 'mazi_sotw_v2',
+      moods: 'mazi_moods_v2',
+      goals: 'mazi_goals_v2',
+      entries: 'mazi_entries_v2',
+      events: 'mazi_events_v1',
+      xp: 'wegrow_xp_v1',
+      questIdx: 'wegrow_quest_idx_v1',
+      profile: 'wegrow_profile_v1',
+      spotifyClientId: 'wegrow_spotify_client_id_v1',
+      spotifyToken: 'wegrow_spotify_token_v1',
+      spotifyVerifier: 'wegrow_spotify_verifier_v1',
+      earthDay: 'mazi_earth_day_v1',
+      earthNight: 'mazi_earth_night_v1',
+      earthClouds: 'mazi_earth_clouds_v1'
+    };
+
+    const USER_ORDER = ['giannis', 'maria', 'anna'];
+    const FRIENDS = {
+      giannis: { id: 'giannis', name: 'Εγώ',     short: 'Ε', color: '#433878', city: 'Αθήνα',     tz: 'Europe/Athens',    lat: 37.9838, lon: 23.7275, spotify: 'Σύνδεσε το Spotify', cityImg: 'https://placehold.co/600x240/272245/ffffff?text=City' },
+      maria:   { id: 'maria',   name: 'Φίλος 2', short: '2', color: '#C86D72', city: 'Νέα Υόρκη', tz: 'America/New_York', lat: 40.7128, lon: -74.006, spotify: 'Σύνδεσε το Spotify', cityImg: 'https://placehold.co/600x240/8E3E44/ffffff?text=City' },
+      anna:    { id: 'anna',    name: 'Φίλος 3', short: '3', color: '#3F8F85', city: 'Λονδίνο',   tz: 'Europe/London',    lat: 51.5072, lon: -0.1276, spotify: 'Σύνδεσε το Spotify', cityImg: 'https://placehold.co/600x240/26615A/ffffff?text=City' }
+    };
+
+    const CATEGORY_META = {
+      gym:   { label: 'Γυμναστήριο', icon: '', bg: 'rgba(67,56,120,0.1)', color: '#433878' },
+      book:  { label: 'Βιβλίο',      icon: '', bg: 'rgba(200,109,114,0.12)', color: '#9F4850' },
+      music: { label: 'Μουσική',     icon: '', bg: 'rgba(63,143,133,0.12)', color: '#26615A' },
+      photo: { label: 'Στιγμή',      icon: '', bg: 'rgba(113,113,122,0.12)', color: '#52525B' }
+    };
+    const MOODS = ['Χαλαρά', 'Με ενέργεια', 'Focused', 'Κουρασμένος/η', 'Σε φάση μουσικής'];
+    const GREEK_MONTHS = ['Ιανουάριος', 'Φεβρουάριος', 'Μάρτιος', 'Απρίλιος', 'Μάιος', 'Ιούνιος', 'Ιούλιος', 'Αύγουστος', 'Σεπτέμβριος', 'Οκτώβριος', 'Νοέμβριος', 'Δεκέμβριος'];
+    const DAILY_FACTS = {
+      '12-31': 'Οι ενυδρίδες κρατιούνται από τα χέρια όταν κοιμούνται για να μην τις παρασύρει το νερό μακριά τη μία από την άλλη.',
+      default: 'Το μέλι δεν χαλάει ποτέ — έχουν βρεθεί βάζα με μέλι σε αρχαίους τάφους που είναι ακόμα βρώσιμα.'
+    };
+    const LIVE_EVENTS = [
+      { tag: 'Event τώρα', title: 'Vucolica • Άνω Τρίκαλα', detail: 'Τετάρτη 30/12 · Χιονοδρομικό · Techno Party', url: 'https://www.google.com/search?q=Vucolica+%CE%86%CE%BD%CF%89+%CE%A4%CF%81%CE%AF%CE%BA%CE%B1%CE%BB%CE%B1' }
+    ];
+
+    function todayStr() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+    function loadJSON(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch { return fallback; }
+    }
+    function saveJSON(key, val) {
+      try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
+    }
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    }
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+    function spawnFloatingEmojis(emoji, count = 6) {
+      for (let i = 0; i < count; i++) {
+        const s = document.createElement('div');
+        s.className = 'floating-emoji';
+        s.textContent = emoji;
+        s.style.left = `${20 + Math.random() * 60}vw`;
+        s.style.top = `${55 + Math.random() * 20}vh`;
+        document.body.appendChild(s);
+        setTimeout(() => s.remove(), 1700);
+      }
+    }
+    function compressImageFile(file, maxDim = 800, quality = 0.78) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = reject;
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = reject;
+          img.onload = () => {
+            const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+            const w = Math.round(img.width * scale);
+            const h = Math.round(img.height * scale);
+            const c = document.createElement('canvas');
+            c.width = w; c.height = h;
+            c.getContext('2d').drawImage(img, 0, 0, w, h);
+            resolve(c.toDataURL('image/jpeg', quality));
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    const nowInit = new Date();
+    const state = {
+      settings: loadJSON(STORAGE_KEYS.settings, { meetingDate: '2027-02-14', meetingPlace: 'Αθήνα' }),
+      sotw: loadJSON(STORAGE_KEYS.sotw, { title: 'Σύνδεσε το Spotify σου', artist: 'Top track', picker: 'Αυτόματα', cover: 'https://placehold.co/160x160/433878/ffffff?text=♫' }),
+      moods: loadJSON(STORAGE_KEYS.moods, { giannis: 0, maria: 1, anna: 2 }),
+      goals: loadJSON(STORAGE_KEYS.goals, [
+        { id: 'g1', author: 'giannis', category: 'gym', title: '16 προπονήσεις τον μήνα', current: 9, target: 16 },
+        { id: 'g2', author: 'maria', category: 'book', title: '2 βιβλία αυτόν τον μήνα', current: 1, target: 2 },
+        { id: 'g3', author: 'anna', category: 'music', title: '10 ώρες εξάσκηση κιθάρα', current: 6, target: 10 }
+      ]),
+      entries: loadJSON(STORAGE_KEYS.entries, []),
+      events: loadJSON(STORAGE_KEYS.events, [
+        { id: 'ev_demo', author: 'giannis', title: 'Ομαδική ταινία 🎬', note: 'Watch party', isoUtc: '2027-02-04T18:00:00.000Z', visibility: 'social' }
+      ]),
+      xp: loadJSON(STORAGE_KEYS.xp, 0),
+      questIdx: loadJSON(STORAGE_KEYS.questIdx, 0),
+      cdIndex: 0,
+      goalFilter: 'all',
+      activeFriendId: null,
+      checkinGoalId: null,
+      checkinPhotoData: null,
+      calYear: nowInit.getFullYear(),
+      calMonth: nowInit.getMonth(),
+      selectedDate: todayStr()
+    };
+
+    const QUESTS = [
+      { title: 'Μαγειρέψτε ένα πιάτο από την ινδική κουζίνα', detail: 'Π.χ. Butter Chicken, Chana Masala ή Dal — βγάλτε φωτό το αποτέλεσμα.', xp: 80 },
+      { title: 'Δείτε μια ταινία του Tarantino', detail: 'Pulp Fiction, Inglourious Basterds ή Jackie Brown και σχολιάστε την.', xp: 60 },
+      { title: 'Ακούστε ολόκληρο ένα άλμπουμ εκτός comfort zone', detail: 'Ένα είδος που δεν ακούτε ποτέ (jazz, ambient, post-punk, folk).', xp: 50 },
+      { title: 'Πηγαίνετε βόλτα σε ένα μέρος που δεν έχετε ξαναπάει', detail: 'Ένα πάρκο, μια γειτονιά ή ένα καφέ εκτός της συνηθισμένης διαδρομής.', xp: 70 },
+      { title: 'Γράψτε 3 πράγματα που σας έφτιαξαν τη μέρα', detail: 'Στείλτε τα στην ομαδική χωρίς φίλτρο.', xp: 40 },
+      { title: 'Φτιάξτε ένα 20λεπτο playlist για έναν από τους 3', detail: 'Με τραγούδια που πιστεύετε ότι θα του αρέσουν.', xp: 65 }
+    ];
+    // Κατάλογος για το έξυπνο recommendation engine (Culture Radar)
+    const CULTURE_CATALOG = [
+      { id: 'c1', title: 'LEX — Νέο Album', detail: 'Κυκλοφόρησε νέο υλικό · based on Spotify & music picks', meta: 'Music Drop', keywords: ['music', 'lex', 'tame', 'm83', 'fred', 'clairo'], url: 'https://open.spotify.com/search/LEX' },
+      { id: 'c2', title: 'Fred again.. — Live Session', detail: 'Νέο roof session · ταιριάζει με το listening history', meta: 'Music Live', keywords: ['music', 'fred', 'electronic', 'techno'], url: 'https://www.youtube.com/results?search_query=Fred+again+live+session' },
+      { id: 'c3', title: 'Νέα Ελληνική Μετάφραση', detail: 'Επιλεγμένο βιβλίο · based on book check-ins', meta: 'Book Pick', keywords: ['book', 'βιβλίο', 'κεφάλαιο', 'διάβασμα'], url: 'https://www.goodreads.com/' },
+      { id: 'c4', title: 'Χειμερινή Προβολή • Άστορ', detail: 'Βραδινή προβολή indie cinema · ταιριάζει με το vibe της παρέας', meta: 'Cinema', keywords: ['photo', 'book', 'σινεμά', 'βράδυ'], url: 'https://www.google.com/search?q=%CE%9A%CE%B9%CE%BD%CE%B7%CE%BC%CE%B1%CF%84%CE%BF%CE%B3%CF%81%CE%AC%CF%86%CE%BF%CF%82+%CE%86%CF%83%CF%84%CE%BF%CF%81' },
+      { id: 'c5', title: 'Night Run / Mobility Set', detail: 'Συμπληρωματικό πρόγραμμα για τους gym στόχους', meta: 'Wellness', keywords: ['gym', 'προπονήσεις', 'upper', 'pr'], url: 'https://www.youtube.com/results?search_query=mobility+routine' }
+    ];
+
+    function getSmartCultureRecommendation() {
+      const corpus = [
+        ...state.entries.map(e => `${e.category} ${e.title} ${e.note || ''}`),
+        ...state.goals.map(g => `${g.category} ${g.title}`),
+        state.sotw.title,
+        state.sotw.artist,
+        ...USER_ORDER.map(id => FRIENDS[id].spotify)
+      ].join(' ').toLowerCase();
+
+      let best = CULTURE_CATALOG[0];
+      let bestScore = -1;
+      CULTURE_CATALOG.forEach(item => {
+        const score = item.keywords.reduce((acc, kw) => acc + (corpus.includes(kw) ? 1 : 0), 0);
+        if (score > bestScore) { bestScore = score; best = item; }
+      });
+      return { ...best, matchPct: Math.min(98, 72 + bestScore * 8) };
+    }
+
+    function formatLiveHms(diffMs) {
+      const totalSec = Math.max(0, Math.floor(diffMs / 1000));
+      const h = Math.floor(totalSec / 3600);
+      const m = Math.floor((totalSec % 3600) / 60);
+      const s = totalSec % 60;
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function getCountdownModes() {
+      const target = new Date(`${state.settings.meetingDate}T12:00:00`);
+      const now = new Date();
+      const diffMs = Math.max(0, target - now);
+      const days = Math.ceil(diffMs / 86400000);
+      const totalCheckins = state.goals.reduce((a, g) => a + g.current, 0);
+      const totalTargets = state.goals.reduce((a, g) => a + g.target, 0) || 1;
+      const pct = Math.round((totalCheckins / totalTargets) * 100);
+      const mdKey = `${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      const dayLabel = `${now.getDate()}/${now.getMonth() + 1}`;
+      const fact = DAILY_FACTS[mdKey] || DAILY_FACTS.default;
+      const drop = getSmartCultureRecommendation();
+      const ev = LIVE_EVENTS[0];
+
+      return [
+        { type: 'days', tag: `Επόμενη συνάντηση • ${state.settings.meetingPlace}`, value: `${days}`, label: days === 1 ? 'ημέρα ακόμα' : 'ημέρες ακόμα', sub: 'Αθήνα · Νέα Υόρκη · Λονδίνο' },
+        { type: 'hms', tag: 'Live Countdown', value: formatLiveHms(diffMs), label: 'ώρες : λεπτά : δευτερόλεπτα', sub: `Μέχρι ${state.settings.meetingPlace}` },
+        { type: 'trip', tag: ev.tag, value: ev.title, label: ev.detail, sub: 'Demo event (προσθέστε live πηγή)', url: ev.url },
+        { type: 'drop', tag: `Culture Radar • ${drop.matchPct}% match`, value: drop.title, label: drop.detail, sub: `Ενημέρωση ${dayLabel} • από τα ενδιαφέροντά σας`, url: drop.url },
+        { type: 'progress', tag: 'Ομαδική πρόοδος', value: `${pct}%`, label: 'ολοκλήρωση στόχων', sub: `${totalCheckins} / ${totalTargets} check-ins` },
+        { type: 'fact', tag: `Fun Fact • ${dayLabel}`, value: 'Fun Fact', label: fact, sub: 'Κάτι ευχάριστο για σήμερα' },
+        { type: 'sotw', tag: 'Τραγούδι της Εβδομάδας', value: state.sotw.title, label: state.sotw.artist, sub: `Επιλογή: ${state.sotw.picker}` }
+      ];
+    }
+
+    function updateCountdown(animate = false) {
+      const modes = getCountdownModes();
+      const m = modes[state.cdIndex % modes.length];
+      const box = document.getElementById('cdContent');
+      if (!box) return;
+      const apply = () => {
+        document.getElementById('cdTag').textContent = m.tag;
+        const valEl = document.getElementById('cdValue');
+        valEl.textContent = m.value;
+        valEl.className = (m.type === 'fact' || m.type === 'drop' || m.type === 'trip' || m.type === 'sotw')
+          ? 'text-xl font-bold tracking-tight leading-snug py-0.5'
+          : 'text-4xl sm:text-5xl font-extrabold tracking-tight leading-none py-0.5 tabular-nums';
+        document.getElementById('cdLabel').textContent = m.label;
+        document.getElementById('cdSub').textContent = m.sub;
+        const linkEl = document.getElementById('cdLink');
+        if (linkEl) {
+          if (m.url) {
+            linkEl.href = m.url;
+            linkEl.classList.remove('hidden');
+          } else {
+            linkEl.classList.add('hidden');
+          }
+        }
+      };
+      if (animate) {
+        box.classList.add('is-changing');
+        setTimeout(() => { apply(); box.classList.remove('is-changing'); }, 420);
+      } else apply();
+    }
+
+    let cdTimer = null;
+    function cycleCountdownManual() {
+      state.cdIndex = (state.cdIndex + 1) % getCountdownModes().length;
+      updateCountdown(true);
+      clearInterval(cdTimer);
+      cdTimer = setInterval(() => { state.cdIndex++; updateCountdown(true); }, 12000);
+    }
+
+    // ---- THREE.JS LIVE 3D EARTH WITH REAL-TIME DAY/NIGHT ----
+    let globeCtrl = null;
+    function zoomGlobe(delta) {
+      if (!globeCtrl) return;
+      globeCtrl.lastInteraction = Date.now();
+      globeCtrl.targetZ = Math.max(1.55, Math.min(4.8, globeCtrl.targetZ + delta));
+    }
+    function resetGlobeView() {
+      if (!globeCtrl) return;
+      globeCtrl.lastInteraction = Date.now();
+      globeCtrl.targetRotY = -0.35;
+      globeCtrl.targetRotX = 0.55;
+      globeCtrl.targetZ = 2.85;
+    }
+
+    function latLonToVec3(lat, lon, r = 1) {
+      const phi = (90 - lat) * (Math.PI / 180);
+      const theta = (lon + 180) * (Math.PI / 180);
+      return new THREE.Vector3(
+        -r * Math.sin(phi) * Math.cos(theta),
+        r * Math.cos(phi),
+        r * Math.sin(phi) * Math.sin(theta)
+      );
+    }
+
+    function createEarthTexture() {
+      const c = document.createElement('canvas');
+      c.width = 1024; c.height = 512;
+      const ctx = c.getContext('2d');
+      const g = ctx.createLinearGradient(0, 0, 0, 512);
+      g.addColorStop(0, '#103566'); g.addColorStop(0.5, '#0c2d5c'); g.addColorStop(1, '#0d3161');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 1024, 512);
+      ctx.fillStyle = '#3d6e47';
+      const blobs = [
+        [220,160,95,65],[290,320,55,85],[520,165,85,45],[535,280,68,85],[690,170,130,65],[820,340,58,36]
+      ];
+      blobs.forEach(([x,y,rx,ry]) => {
+        ctx.beginPath(); ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2); ctx.fill();
+      });
+      return new THREE.CanvasTexture(c);
+    }
+
+    function createNightLightsTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 512, 256);
+      const hubs = [[290,82],[258,68],[150,86],[365,102],[410,92],[275,112]];
+      hubs.forEach(([x,y]) => {
+        const rad = ctx.createRadialGradient(x,y,1,x,y,18);
+        rad.addColorStop(0, 'rgba(255,214,120,0.95)');
+        rad.addColorStop(1, 'rgba(255,180,60,0)');
+        ctx.fillStyle = rad;
+        ctx.beginPath(); ctx.arc(x,y,18,0,Math.PI*2); ctx.fill();
+      });
+      return new THREE.CanvasTexture(c);
+    }
+
+    function createCloudsTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0,0,512,256);
+      for (let i = 0; i < 45; i++) {
+        ctx.fillStyle = 'rgba(255,255,255,0.16)';
+        ctx.beginPath();
+        ctx.ellipse(Math.random()*512, Math.random()*256, 18+Math.random()*42, 6+Math.random()*14, Math.random()*3, 0, Math.PI*2);
+        ctx.fill();
+      }
+      return new THREE.CanvasTexture(c);
+    }
+
+    function initGlobe() {
+      const wrap = document.getElementById('globeWrap');
+      const canvas = document.getElementById('globeCanvas');
+      const pinsLayer = document.getElementById('globePinsLayer');
+      if (!wrap || !canvas || typeof THREE === 'undefined') return;
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(42, wrap.clientWidth / wrap.clientHeight, 0.1, 100);
+      camera.position.z = 2.85;
+
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 3));
+      renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+
+      const starGeo = new THREE.BufferGeometry();
+      const starPos = [];
+      for (let i = 0; i < 500; i++) {
+        starPos.push((Math.random()-0.5)*28, (Math.random()-0.5)*28, -8 - Math.random()*12);
+      }
+      starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3));
+      scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.06, transparent: true, opacity: 0.75 })));
+
+      const earthGroup = new THREE.Group();
+      earthGroup.rotation.x = 0.55;
+      earthGroup.rotation.y = -0.35;
+      scene.add(earthGroup);
+
+      const getSunDir = () => {
+        const now = new Date();
+        const utcHours = now.getUTCHours() + now.getUTCMinutes()/60 + now.getUTCSeconds()/3600;
+        const lonDeg = (12 - utcHours) * 15;
+        const start = new Date(Date.UTC(now.getUTCFullYear(), 0, 0));
+        const doy = (now - start) / 86400000;
+        const latDeg = -23.44 * Math.cos((2 * Math.PI / 365) * (doy + 10));
+        return latLonToVec3(latDeg, lonDeg, 1).normalize();
+      };
+
+      const earthUniforms = {
+        uMap: { value: createEarthTexture() },
+        uNightMap: { value: createNightLightsTexture() },
+        uSunDir: { value: getSunDir() }
+      };
+
+      const earthMat = new THREE.ShaderMaterial({
+        uniforms: earthUniforms,
+        vertexShader: `
+          varying vec2 vUv;
+          varying vec3 vNormal;
+          varying vec3 vWorldNormal;
+          varying vec3 vViewDir;
+          void main() {
+            vUv = uv;
+            vNormal = normalize(normal);
+            vec4 worldPos = modelMatrix * vec4(position, 1.0);
+            vWorldNormal = normalize(mat3(modelMatrix) * normal);
+            vViewDir = normalize(cameraPosition - worldPos.xyz);
+            gl_Position = projectionMatrix * viewMatrix * worldPos;
+          }
+        `,
+        fragmentShader: `
+          uniform sampler2D uMap;
+          uniform sampler2D uNightMap;
+          uniform vec3 uSunDir;
+          varying vec2 vUv;
+          varying vec3 vNormal;
+          varying vec3 vWorldNormal;
+          varying vec3 vViewDir;
+          void main() {
+            vec3 dayCol = texture2D(uMap, vUv).rgb;
+            vec3 nightCol = texture2D(uNightMap, vUv).rgb;
+            float ndl = dot(normalize(vNormal), normalize(uSunDir));
+            float dayFactor = smoothstep(-0.18, 0.10, ndl);
+            float twilight = smoothstep(-0.22, -0.02, ndl) * (1.0 - smoothstep(-0.02, 0.14, ndl));
+            float sunBoost = pow(max(ndl, 0.0), 0.72);
+            vec3 color = mix(dayCol * 0.06 + nightCol * 1.45, dayCol * (0.58 + 0.85 * sunBoost), dayFactor);
+            color += vec3(0.98, 0.50, 0.22) * twilight * 0.32;
+            float rim = pow(1.0 - max(dot(normalize(vWorldNormal), normalize(vViewDir)), 0.0), 3.2);
+            color += vec3(0.32, 0.64, 1.0) * rim * 0.55;
+            gl_FragColor = vec4(color, 1.0);
+          }
+        `
+      });
+
+      earthGroup.add(new THREE.Mesh(new THREE.SphereGeometry(1, 96, 96), earthMat));
+
+      const cloudMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(1.014, 64, 64),
+        new THREE.MeshBasicMaterial({ map: createCloudsTexture(), transparent: true, opacity: 0.42, depthWrite: false })
+      );
+      earthGroup.add(cloudMesh);
+
+      const addArc = (f1, f2, color) => {
+        const a = latLonToVec3(f1.lat, f1.lon, 1.01);
+        const b = latLonToVec3(f2.lat, f2.lon, 1.01);
+        const mid = a.clone().add(b).multiplyScalar(0.5).normalize().multiplyScalar(1.32);
+        const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
+        const geo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(48));
+        earthGroup.add(new THREE.Line(geo, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.72 })));
+      };
+      addArc(FRIENDS.giannis, FRIENDS.maria, 0xFBBF24);
+      addArc(FRIENDS.giannis, FRIENDS.anna, 0x5EEAD4);
+
+      const pinEls = {};
+      USER_ORDER.forEach(id => {
+        const f = FRIENDS[id];
+        const el = document.createElement('div');
+        el.className = 'globe-pin';
+        el.title = `${f.name} • ${f.city}`;
+        el.innerHTML = `<div class="pin-bubble" style="background:${f.color}">${f.short}</div><div class="pin-stem"></div><div class="pin-dot" style="background:${f.color}"></div>`;
+        el.onclick = () => focusFriendOnGlobe(id);
+        pinsLayer.appendChild(el);
+        pinEls[id] = { el, pos: latLonToVec3(f.lat, f.lon, 1.02) };
+      });
+
+      const applyTextureDataUrl = (dataUrl, kind) => {
+        const img = new Image();
+        img.onload = () => {
+          const tex = new THREE.Texture(img);
+          tex.anisotropy = renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 4;
+          tex.minFilter = THREE.LinearMipmapLinearFilter;
+          tex.magFilter = THREE.LinearFilter;
+          tex.needsUpdate = true;
+          if (kind === 'night') earthUniforms.uNightMap.value = tex;
+          else if (kind === 'clouds') {
+            cloudMesh.material.map = tex;
+            cloudMesh.material.opacity = 0.55;
+            cloudMesh.material.needsUpdate = true;
+          } else {
+            earthUniforms.uMap.value = tex;
+          }
+          earthMat.needsUpdate = true;
+        };
+        img.src = dataUrl;
+      };
+
+      const savedDay = (() => { try { return localStorage.getItem(STORAGE_KEYS.earthDay); } catch { return null; } })();
+      const savedNight = (() => { try { return localStorage.getItem(STORAGE_KEYS.earthNight); } catch { return null; } })();
+      const savedClouds = (() => { try { return localStorage.getItem(STORAGE_KEYS.earthClouds); } catch { return null; } })();
+
+      if (savedDay) applyTextureDataUrl(savedDay, 'day');
+      if (savedNight) applyTextureDataUrl(savedNight, 'night');
+      if (savedClouds) applyTextureDataUrl(savedClouds, 'clouds');
+
+      const autoLoader = new THREE.TextureLoader();
+      autoLoader.setCrossOrigin('anonymous');
+      const maxAniso = renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 4;
+      const loadBundledTexture = (url, kind, hasSaved) => {
+        if (hasSaved) return;
+        autoLoader.load(
+          url,
+          tex => {
+            tex.anisotropy = maxAniso;
+            tex.minFilter = THREE.LinearMipmapLinearFilter;
+            tex.magFilter = THREE.LinearFilter;
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.ClampToEdgeWrapping;
+            tex.needsUpdate = true;
+            if (kind === 'night') earthUniforms.uNightMap.value = tex;
+            else if (kind === 'clouds') {
+              cloudMesh.material.map = tex;
+              cloudMesh.material.opacity = 0.55;
+              cloudMesh.material.needsUpdate = true;
+            } else {
+              earthUniforms.uMap.value = tex;
+            }
+            earthMat.needsUpdate = true;
+          },
+          undefined,
+          () => {}
+        );
+      };
+      loadBundledTexture('./assets/earth_day.jpg', 'day', !!savedDay);
+      loadBundledTexture('./assets/earth_night.jpg', 'night', !!savedNight);
+      loadBundledTexture('./assets/earth_clouds.jpg', 'clouds', !!savedClouds);
+
+      setInterval(() => { earthUniforms.uSunDir.value = getSunDir(); }, 60000);
+
+      window.loadCustomEarthTexture = async function(event, kind = 'day') {
+        const file = event.target.files && event.target.files[0];
+        if (!file) return;
+        try {
+          const objectUrl = URL.createObjectURL(file);
+          const img = new Image();
+          img.onload = () => {
+            const tex = new THREE.Texture(img);
+            tex.anisotropy = renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 4;
+            tex.minFilter = THREE.LinearMipmapLinearFilter;
+            tex.magFilter = THREE.LinearFilter;
+            tex.needsUpdate = true;
+            if (kind === 'night') earthUniforms.uNightMap.value = tex;
+            else if (kind === 'clouds') { cloudMesh.material.map = tex; cloudMesh.material.opacity = 0.55; cloudMesh.material.needsUpdate = true; }
+            else earthUniforms.uMap.value = tex;
+            URL.revokeObjectURL(objectUrl);
+          };
+          img.src = objectUrl;
+
+          const backupUrl = await compressImageFile(file, 2048, 0.84);
+          const key = kind === 'night' ? STORAGE_KEYS.earthNight : kind === 'clouds' ? STORAGE_KEYS.earthClouds : STORAGE_KEYS.earthDay;
+          try { localStorage.setItem(key, backupUrl); } catch {}
+          showToast(kind === 'night' ? 'Night Map (HD) φορτώθηκε! 🌙' : kind === 'clouds' ? 'Clouds (HD) φορτώθηκαν! ☁️' : 'Day Map (HD) φορτώθηκε! ☀️');
+        } catch {
+          showToast('Δεν μπόρεσε να φορτωθεί το texture');
+        }
+      };
+
+      globeCtrl = {
+        targetRotX: 0.55, targetRotY: -0.35, targetZ: 2.85,
+        dragging: false, lastX: 0, lastY: 0, pinchDist: 0,
+        lastInteraction: 0
+      };
+
+      const startDrag = (x, y) => {
+        globeCtrl.dragging = true;
+        globeCtrl.lastX = x;
+        globeCtrl.lastY = y;
+        globeCtrl.lastInteraction = Date.now();
+      };
+      const moveDrag = (x, y) => {
+        if (!globeCtrl.dragging) return;
+        globeCtrl.targetRotY += (x - globeCtrl.lastX) * 0.008;
+        globeCtrl.targetRotX = Math.max(-1.2, Math.min(1.2, globeCtrl.targetRotX + (y - globeCtrl.lastY) * 0.008));
+        globeCtrl.lastX = x;
+        globeCtrl.lastY = y;
+        globeCtrl.lastInteraction = Date.now();
+      };
+      const endDrag = () => {
+        if (globeCtrl.dragging || globeCtrl.pinchDist > 0) {
+          globeCtrl.lastInteraction = Date.now();
+        }
+        globeCtrl.dragging = false;
+        globeCtrl.pinchDist = 0;
+      };
+
+      wrap.addEventListener('mousedown', e => startDrag(e.clientX, e.clientY));
+      window.addEventListener('mousemove', e => moveDrag(e.clientX, e.clientY));
+      window.addEventListener('mouseup', endDrag);
+      wrap.addEventListener('wheel', e => { e.preventDefault(); zoomGlobe(e.deltaY * 0.0022); }, { passive: false });
+
+      wrap.addEventListener('touchstart', e => {
+        if (e.touches.length === 1) startDrag(e.touches[0].clientX, e.touches[0].clientY);
+        else if (e.touches.length === 2) {
+          globeCtrl.dragging = false;
+          globeCtrl.pinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+        }
+      }, { passive: true });
+      wrap.addEventListener('touchmove', e => {
+        if (e.touches.length === 1) moveDrag(e.touches[0].clientX, e.touches[0].clientY);
+        else if (e.touches.length === 2 && globeCtrl.pinchDist > 0) {
+          const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+          zoomGlobe((globeCtrl.pinchDist - d) * 0.009);
+          globeCtrl.pinchDist = d;
+        }
+      }, { passive: true });
+      wrap.addEventListener('touchend', endDrag);
+
+      window.addEventListener('resize', () => {
+        if (!wrap.clientWidth) return;
+        camera.aspect = wrap.clientWidth / wrap.clientHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+      });
+
+      const animate = () => {
+        requestAnimationFrame(animate);
+        const idleMs = Date.now() - (globeCtrl.lastInteraction || 0);
+        if (!globeCtrl.dragging && idleMs > 4000) {
+          globeCtrl.targetRotY += 0.000035;
+        }
+        earthGroup.rotation.y += (globeCtrl.targetRotY - earthGroup.rotation.y) * 0.06;
+        earthGroup.rotation.x += (globeCtrl.targetRotX - earthGroup.rotation.x) * 0.06;
+        camera.position.z += (globeCtrl.targetZ - camera.position.z) * 0.1;
+        if (!globeCtrl.dragging && idleMs > 4000) {
+          cloudMesh.rotation.y += 0.000018;
+        }
+        const w = wrap.clientWidth;
+        const h = wrap.clientHeight;
+        earthGroup.updateMatrixWorld();
+        Object.values(pinEls).forEach(({ el, pos }) => {
+          const wp = pos.clone().applyMatrix4(earthGroup.matrixWorld);
+          const front = wp.z > 0.12;
+          const proj = wp.project(camera);
+          el.style.opacity = front ? '1' : '0';
+          el.style.pointerEvents = front ? 'auto' : 'none';
+          el.style.left = `${(proj.x * 0.5 + 0.5) * w}px`;
+          el.style.top = `${(-proj.y * 0.5 + 0.5) * h}px`;
+        });
+
+        renderer.render(scene, camera);
+      };
+      animate();
+    }
+
+    function renderGlobeFriendChips() {
+      const box = document.getElementById('globeFriendChips');
+      if (!box) return;
+      box.innerHTML = USER_ORDER.map(id => {
+        const f = FRIENDS[id];
+        const t = new Date().toLocaleTimeString('el-GR', { timeZone: f.tz, hour: '2-digit', minute: '2-digit' });
+        return `<button onclick="focusFriendOnGlobe('${id}')" class="shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 transition">
+          <span class="w-5 h-5 rounded-full text-white text-[10px] font-extrabold flex items-center justify-center" style="background:${f.color}">${f.short}</span>
+          <span class="text-xs font-extrabold text-[#2E2842]">${f.name}</span>
+          <span class="text-[10px] font-bold text-[#756B8A]">${t}</span>
+        </button>`;
+      }).join('');
+    }
+
+    function focusFriendOnGlobe(id) {
+      const f = FRIENDS[id];
+      if (!f) return;
+      if (globeCtrl) {
+        globeCtrl.lastInteraction = Date.now();
+        globeCtrl.targetRotY = -((f.lon + 90) * Math.PI) / 180;
+        globeCtrl.targetRotX = (f.lat * Math.PI) / 180 * 0.65;
+      }
+      openFriendSheet(id);
+    }
+
+    // ---- FRIEND SHEET (Minimal Apple Find My Card) ----
+    function openFriendSheet(id) {
+      state.activeFriendId = id;
+      const f = FRIENDS[id];
+      if (!f) return;
+      const t = new Date().toLocaleTimeString('el-GR', { timeZone: f.tz, hour: '2-digit', minute: '2-digit' });
+      const card = document.getElementById('miniFriendCard');
+      if (card) {
+        document.getElementById('mfcCityImg').src = f.cityImg || `https://placehold.co/600x240/272245/ffffff?text=${encodeURIComponent(f.city)}`;
+        document.getElementById('mfcDot').style.background = f.color;
+        document.getElementById('mfcName').textContent = f.name;
+        document.getElementById('mfcTime').textContent = `• ${t}`;
+        document.getElementById('mfcCity').textContent = f.city;
+        document.getElementById('mfcSpotify').textContent = f.spotify;
+        card.classList.remove('hidden');
+      }
+    }
+    function closeFriendSheet() {
+      const card = document.getElementById('miniFriendCard');
+      if (card) card.classList.add('hidden');
+      const m = document.getElementById('friendSheet');
+      if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
+    }
+    function cycleActiveFriendMood() {
+      const id = state.activeFriendId;
+      if (!id) return;
+      state.moods[id] = ((state.moods[id] || 0) + 1) % MOODS.length;
+      saveJSON(STORAGE_KEYS.moods, state.moods);
+      document.getElementById('fsMoodText').textContent = MOODS[state.moods[id]];
+    }
+    function sendFriendWave() {
+      const f = FRIENDS[state.activeFriendId];
+      spawnFloatingEmojis('💜', 7);
+      showToast(`Έστειλες «Σε σκέφτομαι!» στον/στην ${f ? f.name : ''}`);
+      closeFriendSheet();
+    }
+
+    // ---- SONG OF THE WEEK & SETTINGS ----
+    function renderSotw() {
+      const t = document.getElementById('sotwTitle');
+      const a = document.getElementById('sotwArtist');
+      const p = document.getElementById('sotwPicker');
+      const c = document.getElementById('sotwCover');
+      if (t) t.textContent = state.sotw.title;
+      if (a && a.firstChild) a.firstChild.textContent = `${state.sotw.artist} · `;
+      if (p) p.textContent = state.sotw.picker;
+      if (c) {
+        c.src = state.sotw.cover || `https://placehold.co/160x160/433878/ffffff?text=${encodeURIComponent((state.sotw.artist || '♫').slice(0, 3))}`;
+      }
+    }
+
+    function openSettingsModal() {
+      document.getElementById('setMeetingDate').value = state.settings.meetingDate;
+      document.getElementById('setMeetingPlace').value = state.settings.meetingPlace;
+      const cidIn = document.getElementById('setSpotifyClientId');
+      if (cidIn) {
+        try { cidIn.value = localStorage.getItem(STORAGE_KEYS.spotifyClientId) || ''; } catch {}
+      }
+      const m = document.getElementById('settingsModal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    }
+    function closeSettingsModal() {
+      const m = document.getElementById('settingsModal');
+      m.classList.add('hidden'); m.classList.remove('flex');
+    }
+    function handleSaveSettings() {
+      state.settings.meetingDate = document.getElementById('setMeetingDate').value || '2027-02-14';
+      state.settings.meetingPlace = document.getElementById('setMeetingPlace').value.trim() || 'Αθήνα';
+      saveJSON(STORAGE_KEYS.settings, state.settings);
+      const cidIn = document.getElementById('setSpotifyClientId');
+      if (cidIn && cidIn.value.trim()) {
+        try { localStorage.setItem(STORAGE_KEYS.spotifyClientId, cidIn.value.trim()); } catch {}
+      }
+      updateCountdown(true); closeSettingsModal(); showToast('Ενημερώθηκαν οι ρυθμίσεις!');
+    }
+
+    // ---- LOGIN / PROFILE & LIVE GEOLOCATION ----
+    function openLoginModal(fromSettings = false) {
+      if (fromSettings) closeSettingsModal();
+      const saved = loadJSON(STORAGE_KEYS.profile, null);
+      const nameIn = document.getElementById('loginName');
+      const cityIn = document.getElementById('loginCity');
+      const cidIn = document.getElementById('loginSpotifyClientId');
+      if (nameIn && saved?.name) nameIn.value = saved.name;
+      if (cityIn && saved?.city) cityIn.value = saved.city;
+      if (cidIn) {
+        try { cidIn.value = localStorage.getItem(STORAGE_KEYS.spotifyClientId) || ''; } catch {}
+      }
+      const m = document.getElementById('loginModal');
+      if (m) { m.classList.remove('hidden'); m.classList.add('flex'); }
+    }
+
+    function applySavedProfile() {
+      const saved = loadJSON(STORAGE_KEYS.profile, null);
+      if (!saved) return;
+      const f = FRIENDS.giannis;
+      if (saved.name) {
+        f.name = saved.name;
+        f.short = saved.name.trim().charAt(0).toUpperCase() || 'Ε';
+      }
+      if (saved.city) f.city = saved.city;
+      if (saved.spotify) f.spotify = saved.spotify;
+      if (typeof saved.lat === 'number' && typeof saved.lon === 'number') {
+        f.lat = saved.lat;
+        f.lon = saved.lon;
+      }
+      const sub = document.getElementById('headerSubtitle');
+      if (sub && saved.name) sub.textContent = `${saved.name} · ${f.city}`;
+    }
+
+    function saveLoginProfile() {
+      const name = document.getElementById('loginName').value.trim();
+      const city = document.getElementById('loginCity').value.trim();
+      const cid = document.getElementById('loginSpotifyClientId').value.trim();
+      if (!name) {
+        showToast('Γράψε το όνομά σου πρώτα');
+        return;
+      }
+      if (cid) {
+        try { localStorage.setItem(STORAGE_KEYS.spotifyClientId, cid); } catch {}
+      }
+      const prev = loadJSON(STORAGE_KEYS.profile, {});
+      const profile = {
+        id: 'giannis',
+        name,
+        city: city || prev.city || 'Αθήνα',
+        spotify: prev.spotify || 'Σύνδεσε το Spotify',
+        lat: typeof prev.lat === 'number' ? prev.lat : FRIENDS.giannis.lat,
+        lon: typeof prev.lon === 'number' ? prev.lon : FRIENDS.giannis.lon
+      };
+      saveJSON(STORAGE_KEYS.profile, profile);
+      applySavedProfile();
+      renderGlobeFriendChips();
+      const m = document.getElementById('loginModal');
+      if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
+      showToast(`Καλώς ήρθες, ${name}!`);
+    }
+
+    function requestLiveLocation() {
+      if (!navigator.geolocation) {
+        showToast('Ο browser δεν υποστηρίζει GPS');
+        return;
+      }
+      showToast('Αναζήτηση τοποθεσίας...');
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          const { latitude, longitude } = pos.coords;
+          const saved = loadJSON(STORAGE_KEYS.profile, { id: 'giannis' });
+          saved.lat = latitude;
+          saved.lon = longitude;
+          saveJSON(STORAGE_KEYS.profile, saved);
+          FRIENDS.giannis.lat = latitude;
+          FRIENDS.giannis.lon = longitude;
+          showToast('Η Live τοποθεσία σου ενημερώθηκε! 📍');
+        },
+        () => {
+          showToast('Δεν δόθηκε άδεια τοποθεσίας');
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    }
+
+    // ---- SPOTIFY OAUTH PKCE (Personal Live & Weekly Top Track) ----
+    async function sha256Base64Url(plain) {
+      const data = new TextEncoder().encode(plain);
+      const digest = await crypto.subtle.digest('SHA-256', data);
+      return btoa(String.fromCharCode(...new Uint8Array(digest)))
+        .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    async function connectSpotify() {
+      const loginCid = document.getElementById('loginSpotifyClientId')?.value.trim();
+      const setCid = document.getElementById('setSpotifyClientId')?.value.trim();
+      const savedCid = (() => { try { return localStorage.getItem(STORAGE_KEYS.spotifyClientId) || ''; } catch { return ''; } })();
+      const clientId = loginCid || setCid || savedCid;
+      if (!clientId) {
+        showToast('Βάλε πρώτα το Spotify Client ID σου');
+        return;
+      }
+      try { localStorage.setItem(STORAGE_KEYS.spotifyClientId, clientId); } catch {}
+
+      const verifier = Array.from(crypto.getRandomValues(new Uint8Array(32)), b => ('0' + b.toString(16)).slice(-2)).join('');
+      const challenge = await sha256Base64Url(verifier);
+      try { localStorage.setItem(STORAGE_KEYS.spotifyVerifier, verifier); } catch {}
+
+      const redirectUri = window.location.origin + window.location.pathname;
+      const scope = 'user-read-currently-playing user-read-recently-played user-top-read';
+      const url = `https://accounts.spotify.com/authorize?client_id=${encodeURIComponent(clientId)}&response_type=code&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scope)}&code_challenge_method=S256&code_challenge=${encodeURIComponent(challenge)}`;
+      window.location.href = url;
+    }
+
+    async function handleSpotifyCallback() {
+      const params = new URLSearchParams(window.location.search);
+      const code = params.get('code');
+      if (!code) return;
+
+      const clientId = (() => { try { return localStorage.getItem(STORAGE_KEYS.spotifyClientId); } catch { return null; } })();
+      const verifier = (() => { try { return localStorage.getItem(STORAGE_KEYS.spotifyVerifier); } catch { return null; } })();
+      if (!clientId || !verifier) return;
+
+      try {
+        const redirectUri = window.location.origin + window.location.pathname;
+        const body = new URLSearchParams({
+          client_id: clientId,
+          grant_type: 'authorization_code',
+          code,
+          redirect_uri: redirectUri,
+          code_verifier: verifier
+        });
+        const res = await fetch('https://accounts.spotify.com/api/token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body
+        });
+        const data = await res.json();
+        if (data.access_token) {
+          saveJSON(STORAGE_KEYS.spotifyToken, { token: data.access_token, expiresAt: Date.now() + (data.expires_in || 3600) * 1000 });
+          window.history.replaceState({}, document.title, window.location.pathname);
+          await fetchSpotifyPersonalStats();
+          showToast('Συνδέθηκε το Spotify σου! ♫');
+        }
+      } catch {
+        showToast('Αποτυχία σύνδεσης Spotify');
+      }
+    }
+
+    async function fetchSpotifyPersonalStats() {
+      const tok = loadJSON(STORAGE_KEYS.spotifyToken, null);
+      if (!tok || !tok.token || Date.now() > tok.expiresAt) return;
+      const headers = { Authorization: `Bearer ${tok.token}` };
+      try {
+        const topRes = await fetch('https://api.spotify.com/v1/me/top/tracks?time_range=short_term&limit=1', { headers });
+        if (topRes.ok) {
+          const topData = await topRes.json();
+          const t = topData.items && topData.items[0];
+          if (t) {
+            const prof = loadJSON(STORAGE_KEYS.profile, {});
+            state.sotw = {
+              title: t.name,
+              artist: (t.artists || []).map(a => a.name).join(', '),
+              cover: t.album?.images?.[0]?.url || '',
+              picker: prof.name || 'Εσύ'
+            };
+            saveJSON(STORAGE_KEYS.sotw, state.sotw);
+            renderSotw();
+          }
+        }
+        const recRes = await fetch('https://api.spotify.com/v1/me/player/recently-played?limit=1', { headers });
+        if (recRes.ok) {
+          const recData = await recRes.json();
+          const track = recData.items?.[0]?.track;
+          if (track) {
+            const label = `${(track.artists || []).map(a => a.name).join(', ')} — ${track.name}`;
+            FRIENDS.giannis.spotify = label;
+            const prof = loadJSON(STORAGE_KEYS.profile, {});
+            prof.spotify = label;
+            saveJSON(STORAGE_KEYS.profile, prof);
+          }
+        }
+      } catch {}
+    }
+
+    // ---- GOALS & PHOTO PROOF CHECK-INS ----
+    const GOAL_THEMES = {
+      giannis: { bg: 'linear-gradient(135deg, #F3F2FA 0%, #FFFFFF 100%)', border: 'rgba(67, 56, 120, 0.22)', bar: 'linear-gradient(90deg, #433878 0%, #6E62A8 100%)', chip: 'rgba(67, 56, 120, 0.12)', text: '#352C61' },
+      maria:   { bg: 'linear-gradient(135deg, #FBF2F3 0%, #FFFFFF 100%)', border: 'rgba(200, 109, 114, 0.26)', bar: 'linear-gradient(90deg, #B5545B 0%, #DF868B 100%)', chip: 'rgba(200, 109, 114, 0.14)', text: '#8E3E44' },
+      anna:    { bg: 'linear-gradient(135deg, #F0F8F6 0%, #FFFFFF 100%)', border: 'rgba(63, 143, 133, 0.24)', bar: 'linear-gradient(90deg, #2E7A71 0%, #58B0A5 100%)', chip: 'rgba(63, 143, 133, 0.14)', text: '#26615A' }
+    };
+
+    function setGoalFilter(f) { state.goalFilter = f; renderGoals(); }
+    function renderGoals() {
+      const filters = document.getElementById('goalMemberFilters');
+      filters.innerHTML = ['all', ...USER_ORDER].map(id => {
+        const active = state.goalFilter === id;
+        const label = id === 'all' ? 'Όλοι' : FRIENDS[id].name;
+        const activeBg = id === 'all' ? '#433878' : FRIENDS[id].color;
+        return `<button onclick="setGoalFilter('${id}')" class="px-3.5 py-1.5 rounded-full text-xs font-bold transition shadow-sm" style="${active ? `background:${activeBg}; color:#fff;` : 'background:#F4F1F5; color:#6F6882;'}">${label}</button>`;
+      }).join('');
+
+      const list = document.getElementById('goalsList');
+      const items = state.goalFilter === 'all' ? state.goals : state.goals.filter(g => g.author === state.goalFilter);
+      list.innerHTML = items.map(g => {
+        const f = FRIENDS[g.author];
+        const th = GOAL_THEMES[g.author] || GOAL_THEMES.giannis;
+        const meta = CATEGORY_META[g.category] || { label: g.customCategory || 'Στόχος', icon: '', bg: '#F4F1F5', color: '#433878' };
+        const pct = Math.min(100, Math.round((g.current / g.target) * 100));
+        return `<div class="p-4 rounded-2xl space-y-2.5 shadow-sm" style="background:${th.bg}; border:1px solid ${th.border};">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="w-8 h-8 rounded-xl flex items-center justify-center text-white text-xs font-extrabold shrink-0 shadow-sm" style="background:${f.color}">${f.short}</span>
+              <div class="min-w-0">
+                <p class="text-xs font-extrabold text-[#1C1829] truncate">${escapeHtml(g.title)}</p>
+                <p class="text-[11px] font-semibold text-[#6F6882]">${f.name} · ${meta.label} · ${g.current}/${g.target}</p>
+              </div>
+            </div>
+            <span class="text-xs font-extrabold px-2.5 py-1 rounded-full shrink-0" style="background:${th.chip}; color:${th.text}">${pct}%</span>
+          </div>
+          <div class="w-full h-2.5 rounded-full bg-white/90 overflow-hidden shadow-inner border border-black/5">
+            <div class="h-full rounded-full transition-all duration-500" style="width:${pct}%; background:${th.bar}"></div>
+          </div>
+          <div class="flex items-center justify-end gap-2 pt-0.5">
+            <button onclick="decrementGoal('${g.id}')" class="px-2.5 py-1.5 rounded-xl bg-white/90 hover:bg-white text-xs font-bold text-[#6F6882] shadow-sm border border-black/5">−1</button>
+            <button onclick="openCheckinModal('${g.id}')" class="px-3.5 py-1.5 rounded-xl text-white text-xs font-bold shadow-sm hover:opacity-95 transition active:scale-95" style="background:${th.bar}">Check-in (+1)</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function decrementGoal(id) {
+      const g = state.goals.find(x => x.id === id);
+      if (!g || g.current <= 0) return;
+      g.current -= 1;
+      saveJSON(STORAGE_KEYS.goals, state.goals);
+      renderGoals();
+    }
+
+    function openCheckinModal(goalId) {
+      const g = state.goals.find(x => x.id === goalId);
+      if (!g) return;
+      state.checkinGoalId = goalId;
+      state.checkinPhotoData = null;
+      document.getElementById('checkinGoalLabel').textContent = `${FRIENDS[g.author].name} • ${g.title}`;
+      document.getElementById('checkinPreview').classList.add('hidden');
+      document.getElementById('checkinPlaceholder').classList.remove('hidden');
+      document.getElementById('checkinNote').value = '';
+      document.getElementById('checkinSubmitBtn').disabled = true;
+      const m = document.getElementById('checkinModal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    }
+    function closeCheckinModal() {
+      const m = document.getElementById('checkinModal');
+      m.classList.add('hidden'); m.classList.remove('flex');
+    }
+    async function handleCheckinPhoto(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const dataUrl = await compressImageFile(file, 800, 0.78);
+      state.checkinPhotoData = dataUrl;
+      const img = document.getElementById('checkinPreview');
+      img.src = dataUrl;
+      img.classList.remove('hidden');
+      document.getElementById('checkinPlaceholder').classList.add('hidden');
+      document.getElementById('checkinSubmitBtn').disabled = false;
+    }
+    function submitGoalCheckin() {
+      const g = state.goals.find(x => x.id === state.checkinGoalId);
+      if (!g || !state.checkinPhotoData) return;
+      g.current = Math.min(g.target, g.current + 1);
+      saveJSON(STORAGE_KEYS.goals, state.goals);
+      state.entries.unshift({
+        id: 'e' + Date.now(),
+        author: g.author,
+        category: g.category,
+        title: `Check-in: ${g.title}`,
+        note: document.getElementById('checkinNote').value.trim(),
+        date: todayStr(),
+        photo: state.checkinPhotoData,
+        likes: 0
+      });
+      saveJSON(STORAGE_KEYS.entries, state.entries);
+      addXp(25);
+      closeCheckinModal();
+      renderGoals(); renderFeed();
+      if (g.current >= g.target) { spawnFloatingEmojis('🎉', 12); showToast('Μπράβο! Ολοκλήρωσες τον στόχο!'); }
+      else showToast('Καταχωρήθηκε! +1 στη μπάρα & +25 XP');
+    }
+
+    // ---- XP & COMFORT ZONE QUESTS ----
+    function renderQuestCard() {
+      const xp = state.xp || 0;
+      const level = Math.floor(xp / 200) + 1;
+      const inLevel = xp % 200;
+      const pct = Math.min(100, Math.round((inLevel / 200) * 100));
+      const q = QUESTS[(state.questIdx || 0) % QUESTS.length];
+      const lbl = document.getElementById('xpLevelLabel');
+      const bar = document.getElementById('xpProgressBar');
+      const qt = document.getElementById('questTitle');
+      const qd = document.getElementById('questDetail');
+      const qx = document.getElementById('questXpBadge');
+      if (lbl) lbl.textContent = `Level ${level} · ${inLevel} / 200 XP`;
+      if (bar) bar.style.width = `${pct}%`;
+      if (qt) qt.textContent = q.title;
+      if (qd) qd.textContent = q.detail;
+      if (qx) qx.textContent = `+${q.xp} XP`;
+    }
+
+    function addXp(amount) {
+      const prevLevel = Math.floor((state.xp || 0) / 200) + 1;
+      state.xp = (state.xp || 0) + amount;
+      saveJSON(STORAGE_KEYS.xp, state.xp);
+      const nextLevel = Math.floor(state.xp / 200) + 1;
+      renderQuestCard();
+      if (nextLevel > prevLevel) {
+        spawnFloatingEmojis('🎉', 10);
+        showToast(`Level Up! Φτάσατε Level ${nextLevel}!`);
+      }
+    }
+
+    function rerollQuest() {
+      state.questIdx = ((state.questIdx || 0) + 1) % QUESTS.length;
+      saveJSON(STORAGE_KEYS.questIdx, state.questIdx);
+      renderQuestCard();
+    }
+
+    function completeCurrentQuest() {
+      const q = QUESTS[(state.questIdx || 0) % QUESTS.length];
+      addXp(q.xp);
+      showToast(`Quest ολοκληρώθηκε! +${q.xp} XP`);
+      state.questIdx = ((state.questIdx || 0) + 1) % QUESTS.length;
+      saveJSON(STORAGE_KEYS.questIdx, state.questIdx);
+      renderQuestCard();
+    }
+
+    function openNewGoalModal() {
+      document.getElementById('ngCategory').value = 'gym';
+      document.getElementById('ngCustomCategory').value = '';
+      document.getElementById('ngCustomCategory').classList.add('hidden');
+      document.getElementById('ngTitle').value = '';
+      const m = document.getElementById('newGoalModal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    }
+    function toggleCustomGoalCategory() {
+      const sel = document.getElementById('ngCategory');
+      const customIn = document.getElementById('ngCustomCategory');
+      if (!sel || !customIn) return;
+      customIn.classList.toggle('hidden', sel.value !== 'custom');
+      if (sel.value === 'custom') customIn.focus();
+    }
+    function closeNewGoalModal() {
+      const m = document.getElementById('newGoalModal');
+      m.classList.add('hidden'); m.classList.remove('flex');
+    }
+    function saveNewGoal() {
+      const title = document.getElementById('ngTitle').value.trim();
+      if (!title) return;
+      const category = document.getElementById('ngCategory').value;
+      const customCategory = category === 'custom'
+        ? (document.getElementById('ngCustomCategory').value.trim() || 'Προσωπικός')
+        : '';
+      state.goals.unshift({
+        id: 'g' + Date.now(),
+        author: document.getElementById('ngAuthor').value,
+        category,
+        customCategory,
+        title,
+        current: 0,
+        target: Math.max(1, parseInt(document.getElementById('ngTarget').value, 10) || 10)
+      });
+      saveJSON(STORAGE_KEYS.goals, state.goals);
+      closeNewGoalModal(); renderGoals(); showToast('Νέος στόχος προστέθηκε');
+    }
+
+    // ---- FEED ----
+    function renderFeed() {
+      const list = document.getElementById('feedList');
+      list.innerHTML = state.entries.map(e => {
+        const f = FRIENDS[e.author] || FRIENDS.giannis;
+        const meta = CATEGORY_META[e.category] || CATEGORY_META.photo;
+        return `<div class="soft-card p-3.5 space-y-2">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="w-8 h-8 rounded-xl text-white text-xs font-extrabold flex items-center justify-center" style="background:${f.color}">${f.short}</span>
+              <div>
+                <p class="text-xs font-extrabold text-[#2E2842]">${f.name}</p>
+                <p class="text-[10px] font-bold text-[#756B8A]">${e.date}</p>
+              </div>
+            </div>
+            <span class="text-[10px] font-extrabold px-2 py-1 rounded-full" style="background:${meta.bg}; color:${meta.color}">${meta.icon} ${meta.label}</span>
+          </div>
+          ${e.photo ? `<img src="${e.photo}" class="w-full h-48 object-cover rounded-2xl" alt="Moment" />` : ''}
+          <div>
+            <p class="text-sm font-extrabold text-[#2E2842]">${escapeHtml(e.title)}</p>
+            ${e.note ? `<p class="text-xs font-semibold text-[#756B8A]">${escapeHtml(e.note)}</p>` : ''}
+          </div>
+          <div class="flex items-center gap-2 pt-0.5">
+            <button onclick="likeEntry('${e.id}')" class="px-2.5 py-1 rounded-full bg-rose-50 text-[#C86D72] text-xs font-extrabold">❤️ ${e.likes || 0}</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+    function likeEntry(id) {
+      const e = state.entries.find(x => x.id === id);
+      if (!e) return;
+      e.likes = (e.likes || 0) + 1;
+      saveJSON(STORAGE_KEYS.entries, state.entries);
+      renderFeed();
+    }
+
+    // ---- CALENDAR ----
+    const HOLIDAYS_GR_US = {
+      '01-01': [{ flag: '🇬🇷🇺🇸', name: 'Πρωτοχρονιά / New Year\'s Day' }],
+      '01-06': [{ flag: '🇬🇷', name: 'Θεοφάνεια' }],
+      '01-18': [{ flag: '🇺🇸', name: 'MLK Day' }],
+      '02-14': [{ flag: '🇬🇷🇺🇸', name: 'Αγίου Βαλεντίνου' }],
+      '02-15': [{ flag: '🇺🇸', name: 'Presidents\' Day' }],
+      '03-25': [{ flag: '🇬🇷', name: '25η Μαρτίου • Ευαγγελισμός' }],
+      '05-01': [{ flag: '🇬🇷', name: 'Πρωτομαγιά' }],
+      '05-31': [{ flag: '🇺🇸', name: 'Memorial Day' }],
+      '06-19': [{ flag: '🇺🇸', name: 'Juneteenth' }],
+      '07-04': [{ flag: '🇺🇸', name: 'Independence Day (4th of July)' }],
+      '08-15': [{ flag: '🇬🇷', name: 'Δεκαπενταύγουστος' }],
+      '09-06': [{ flag: '🇺🇸', name: 'Labor Day' }],
+      '10-28': [{ flag: '🇬🇷', name: '28η Οκτωβρίου • Επέτειος του Όχι' }],
+      '10-31': [{ flag: '🇺🇸', name: 'Halloween' }],
+      '11-11': [{ flag: '🇺🇸', name: 'Veterans Day' }],
+      '11-26': [{ flag: '🇺🇸', name: 'Thanksgiving Day' }],
+      '12-24': [{ flag: '🇬🇷🇺🇸', name: 'Παραμονή Χριστουγέννων' }],
+      '12-25': [{ flag: '🇬🇷🇺🇸', name: 'Χριστούγεννα / Christmas Day' }],
+      '12-26': [{ flag: '🇬🇷', name: 'Σύναξη Θεοτόκου (Αργία)' }],
+      '12-31': [{ flag: '🇬🇷🇺🇸', name: 'Παραμονή Πρωτοχρονιάς / NYE' }]
+    };
+
+    function getHolidaysForDate(ds) {
+      return HOLIDAYS_GR_US[ds.slice(5)] || [];
+    }
+
+    function tzOffsetMinutes(tz, date) {
+      const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: tz,
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+      }).formatToParts(date);
+      const get = t => Number(parts.find(p => p.type === t)?.value || 0);
+      const asUtc = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour') % 24, get('minute'), get('second'));
+      return Math.round((asUtc - date.getTime()) / 60000);
+    }
+
+    function localDateTimeToUtcIso(dateStr, timeStr, tz) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const [hh, mm] = (timeStr || '20:00').split(':').map(Number);
+      const guess = new Date(Date.UTC(y, m - 1, d, hh, mm, 0));
+      const offsetMin = tzOffsetMinutes(tz, guess);
+      return new Date(guess.getTime() - offsetMin * 60000).toISOString();
+    }
+
+    function formatInTz(isoUtc, tz) {
+      const dt = new Date(isoUtc);
+      const dateStr = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(dt);
+      const timeStr = new Intl.DateTimeFormat('el-GR', { timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false }).format(dt);
+      const [y, m, d] = dateStr.split('-');
+      return { dateStr, shortDate: `${Number(d)}/${Number(m)}/${y.slice(2)}`, timeStr };
+    }
+
+    function getEventsForDate(ds) {
+      return (state.events || []).filter(ev => {
+        const gr = formatInTz(ev.isoUtc, 'Europe/Athens').dateStr;
+        const ny = formatInTz(ev.isoUtc, 'America/New_York').dateStr;
+        const lon = formatInTz(ev.isoUtc, 'Europe/London').dateStr;
+        return gr === ds || ny === ds || lon === ds;
+      });
+    }
+
+    function openNewEventModal() {
+      document.getElementById('evTitle').value = '';
+      document.getElementById('evDate').value = state.selectedDate || todayStr();
+      document.getElementById('evTime').value = '20:00';
+      document.getElementById('evNote').value = '';
+      setEventVisibility('social');
+      const m = document.getElementById('newEventModal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    }
+
+    let pendingEventVisibility = 'social';
+    function setEventVisibility(vis) {
+      pendingEventVisibility = vis === 'personal' ? 'personal' : 'social';
+      const soc = document.getElementById('evVisSocial');
+      const per = document.getElementById('evVisPersonal');
+      if (!soc || !per) return;
+      if (pendingEventVisibility === 'social') {
+        soc.className = 'py-2 rounded-xl text-xs font-bold border transition bg-[#433878] text-white border-[#433878]';
+        per.className = 'py-2 rounded-xl text-xs font-bold border transition bg-slate-100 text-[#6F6882] border-transparent';
+      } else {
+        per.className = 'py-2 rounded-xl text-xs font-bold border transition bg-[#C86D72] text-white border-[#C86D72]';
+        soc.className = 'py-2 rounded-xl text-xs font-bold border transition bg-slate-100 text-[#6F6882] border-transparent';
+      }
+    }
+
+    function closeNewEventModal() {
+      const m = document.getElementById('newEventModal');
+      m.classList.add('hidden'); m.classList.remove('flex');
+    }
+
+    function saveNewEvent() {
+      const title = document.getElementById('evTitle').value.trim();
+      const dateStr = document.getElementById('evDate').value || state.selectedDate;
+      const timeStr = document.getElementById('evTime').value || '20:00';
+      const tz = document.getElementById('evTz').value;
+      const author = document.getElementById('evAuthor').value;
+      const note = document.getElementById('evNote').value.trim();
+      if (!title || !dateStr) { showToast('Βάλε τίτλο και ημερομηνία'); return; }
+
+      const isoUtc = localDateTimeToUtcIso(dateStr, timeStr, tz);
+      state.events.unshift({
+        id: 'ev_' + Date.now(),
+        author,
+        title,
+        note,
+        isoUtc,
+        visibility: pendingEventVisibility
+      });
+      saveJSON(STORAGE_KEYS.events, state.events);
+      state.selectedDate = formatInTz(isoUtc, 'Europe/Athens').dateStr;
+      closeNewEventModal();
+      renderCalendar();
+      showToast(pendingEventVisibility === 'personal' ? 'Προσωπικό event αποθηκεύτηκε 🔒' : 'Κοινό event αποθηκεύτηκε για όλους! 👥');
+    }
+
+    function shareEvent(evId) {
+      const ev = (state.events || []).find(x => x.id === evId);
+      if (!ev) return;
+      const gr = formatInTz(ev.isoUtc, 'Europe/Athens');
+      const ny = formatInTz(ev.isoUtc, 'America/New_York');
+      const lon = formatInTz(ev.isoUtc, 'Europe/London');
+      const text = `📅 ${ev.title}\n🇬🇷 Αθήνα: ${gr.shortDate} ${gr.timeStr}\n🇺🇸 Ν. Υόρκη: ${ny.shortDate} ${ny.timeStr}\n🇬🇧 Λονδίνο: ${lon.shortDate} ${lon.timeStr}${ev.note ? `\n📝 ${ev.note}` : ''}`;
+
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch {}
+      ta.remove();
+      showToast('Αντιγράφηκε για share με όλες τις ώρες! 📤');
+    }
+
+    function deleteEvent(evId) {
+      state.events = (state.events || []).filter(x => x.id !== evId);
+      saveJSON(STORAGE_KEYS.events, state.events);
+      renderCalendar();
+      showToast('Το event διαγράφηκε');
+    }
+
+    function changeMonth(delta) {
+      state.calMonth += delta;
+      if (state.calMonth < 0) { state.calMonth = 11; state.calYear--; }
+      if (state.calMonth > 11) { state.calMonth = 0; state.calYear++; }
+      renderCalendar();
+    }
+    function renderCalendar() {
+      document.getElementById('calMonthLabel').textContent = `${GREEK_MONTHS[state.calMonth]} ${state.calYear}`;
+      const grid = document.getElementById('calGrid');
+      const first = new Date(state.calYear, state.calMonth, 1);
+      const offset = (first.getDay() + 6) % 7;
+      const daysInMonth = new Date(state.calYear, state.calMonth + 1, 0).getDate();
+      const tStr = todayStr();
+      let html = '';
+      for (let i = 0; i < offset; i++) html += '<div></div>';
+      for (let d = 1; d <= daysInMonth; d++) {
+        const ds = `${state.calYear}-${String(state.calMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+        const dayEntries = state.entries.filter(e => e.date === ds);
+        const daySharedEvents = getEventsForDate(ds);
+        const dayHolidays = getHolidaysForDate(ds);
+        const thumb = dayEntries.find(e => e.photo)?.photo;
+        const selected = ds === state.selectedDate;
+        const isToday = ds === tStr;
+        const dots = [...new Set(dayEntries.map(e => FRIENDS[e.author]?.color).filter(Boolean))];
+        if (daySharedEvents.length) dots.push('#7C3AED');
+
+        let bgStyle = '';
+        if (thumb) {
+          bgStyle = `background-image:linear-gradient(rgba(28,24,41,0.28), rgba(28,24,41,0.58)), url(${thumb}); background-size:cover; background-position:center; color:#fff;`;
+        } else if (dayHolidays.length) {
+          bgStyle = 'background: linear-gradient(135deg, #FCECEE 0%, #F4F0F8 100%); color:#8E3E44; border:1px solid rgba(200,109,114,0.25);';
+        } else if (isToday) {
+          bgStyle = 'background: linear-gradient(135deg, #433878 0%, #9E546D 100%); color:#fff;';
+        } else {
+          bgStyle = 'background: #FFFFFF; color:#2E2842; border:1px solid rgba(67,56,120,0.08);';
+        }
+
+        html += `<button onclick="selectCalDay('${ds}')" class="cal-cell flex flex-col items-center justify-center text-xs font-extrabold shadow-sm ${selected ? 'ring-2 ring-[#433878] ring-offset-1 scale-[1.03]' : ''}" style="${bgStyle}">
+          ${dayHolidays.length ? `<span class="absolute top-0.5 right-0.5 text-[7px] leading-none" title="${escapeHtml(dayHolidays.map(h=>h.name).join(', '))}">${dayHolidays[0].flag.slice(0,2)}</span>` : ''}
+          <span>${d}</span>
+          ${dots.length ? `<div class="flex gap-0.5 mt-0.5">${dots.map(c => `<span class="w-1.5 h-1.5 rounded-full border border-white/80" style="background:${c}"></span>`).join('')}</div>` : ''}
+        </button>`;
+      }
+      grid.innerHTML = html;
+      renderSelectedDayEvents();
+    }
+    function selectCalDay(ds) {
+      state.selectedDate = ds;
+      renderCalendar();
+    }
+    function renderSelectedDayEvents() {
+      const titleEl = document.getElementById('selectedDayTitle');
+      const countEl = document.getElementById('selectedDayCount');
+      const holBox = document.getElementById('selectedDayHolidays');
+      const evBox = document.getElementById('selectedDaySharedEvents');
+      const box = document.getElementById('selectedDayEvents');
+      if (!titleEl || !box) return;
+      const [sy, sm, sd] = state.selectedDate.split('-').map(Number);
+      titleEl.textContent = `${sd} ${GREEK_MONTHS[sm - 1]} ${sy}`;
+
+      const holidays = getHolidaysForDate(state.selectedDate);
+      if (holBox) {
+        if (holidays.length) {
+          holBox.innerHTML = holidays.map(h => `
+            <div class="flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-bold" style="background: linear-gradient(135deg, rgba(200,109,114,0.12) 0%, rgba(67,56,120,0.08) 100%); border-color: rgba(200,109,114,0.28); color: #8E3E44;">
+              <span class="text-sm leading-none">${h.flag}</span>
+              <span>${escapeHtml(h.name)}</span>
+            </div>
+          `).join('');
+          holBox.classList.remove('hidden');
+        } else {
+          holBox.innerHTML = '';
+          holBox.classList.add('hidden');
+        }
+      }
+
+      const sharedEvents = getEventsForDate(state.selectedDate);
+      if (evBox) {
+        if (sharedEvents.length) {
+          evBox.innerHTML = sharedEvents.map(ev => {
+            const f = FRIENDS[ev.author] || FRIENDS.giannis;
+            const isPersonal = ev.visibility === 'personal';
+            const gr = formatInTz(ev.isoUtc, 'Europe/Athens');
+            const ny = formatInTz(ev.isoUtc, 'America/New_York');
+            const lon = formatInTz(ev.isoUtc, 'Europe/London');
+            return `<div class="p-3 rounded-2xl border space-y-2" style="background: ${isPersonal ? 'rgba(200,109,114,0.06)' : 'linear-gradient(135deg, rgba(67,56,120,0.08) 0%, rgba(200,109,114,0.09) 100%)'}; border-color: ${isPersonal ? 'rgba(200,109,114,0.28)' : 'rgba(67,56,120,0.2)'};">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <p class="text-xs font-extrabold text-[#1C1829] truncate">${escapeHtml(ev.title)}</p>
+                    <span class="shrink-0 text-[9px] font-bold px-1.5 py-0.5 rounded-full ${isPersonal ? 'bg-[#C86D72]/15 text-[#9F4850]' : 'bg-[#433878]/12 text-[#433878]'}">${isPersonal ? '🔒 Προσωπικό' : '👥 Κοινωνικό'}</span>
+                  </div>
+                  <p class="text-[10px] font-semibold text-[#6F6882]">από ${f.name}${ev.note ? ` · ${escapeHtml(ev.note)}` : ''}</p>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  ${isPersonal ? '' : `<button onclick="shareEvent('${ev.id}')" class="px-2 py-1 rounded-lg bg-white/90 hover:bg-white text-[10px] font-bold text-[#433878] shadow-sm transition">Share ↗</button>`}
+                  <button onclick="deleteEvent('${ev.id}')" class="w-6 h-6 rounded-lg bg-white/70 hover:bg-rose-50 text-[10px] font-bold text-[#C86D72] transition" title="Διαγραφή">✕</button>
+                </div>
+              </div>
+              <div class="grid grid-cols-3 gap-1.5 text-[10px] font-bold text-center">
+                <div class="rounded-lg bg-white/80 px-1.5 py-1 text-[#433878]">🇬🇷 ${gr.timeStr}<div class="text-[8px] font-semibold opacity-75">${gr.shortDate}</div></div>
+                <div class="rounded-lg bg-white/80 px-1.5 py-1 text-[#C86D72]">🇺🇸 ${ny.timeStr}<div class="text-[8px] font-semibold opacity-75">${ny.shortDate}</div></div>
+                <div class="rounded-lg bg-white/80 px-1.5 py-1 text-[#3F8F85]">🇬🇧 ${lon.timeStr}<div class="text-[8px] font-semibold opacity-75">${lon.shortDate}</div></div>
+              </div>
+            </div>`;
+          }).join('');
+        } else {
+          evBox.innerHTML = '';
+        }
+      }
+
+      const items = state.entries.filter(e => e.date === state.selectedDate);
+      const total = items.length + sharedEvents.length;
+      if (countEl) countEl.textContent = total ? `${total}` : 'Καμία';
+
+      if (!items.length && !sharedEvents.length) {
+        box.innerHTML = `<p class="text-xs font-semibold text-[#6F6882] py-2">Δεν υπάρχουν καταχωρήσεις για αυτή την ημέρα.</p>`;
+        return;
+      }
+      if (!items.length) {
+        box.innerHTML = '';
+        return;
+      }
+
+      box.innerHTML = items.map(e => {
+        const f = FRIENDS[e.author] || FRIENDS.giannis;
+        const meta = CATEGORY_META[e.category] || CATEGORY_META.photo;
+        return `<div class="p-3 rounded-2xl bg-slate-50/90 border border-black/5 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded-lg text-white text-[10px] font-extrabold flex items-center justify-center" style="background:${f.color}">${f.short}</span>
+              <span class="text-xs font-extrabold text-[#1C1829]">${f.name}</span>
+            </div>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full" style="background:${meta.bg}; color:${meta.color}">${meta.icon} ${meta.label}</span>
+          </div>
+          ${e.photo ? `<img src="${e.photo}" class="w-full h-44 object-cover rounded-xl shadow-sm" alt="Day Progress" />` : ''}
+          <div>
+            <p class="text-xs font-extrabold text-[#1C1829]">${escapeHtml(e.title)}</p>
+            ${e.note ? `<p class="text-[11px] font-medium text-[#6F6882]">${escapeHtml(e.note)}</p>` : ''}
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    // ---- DYNAMIC DAY / NIGHT THEME & SHOOTING STARS ----
+    let shootingStarTimer = null;
+    function spawnShootingStar() {
+      if (!document.body.classList.contains('theme-night')) return;
+      const sky = document.getElementById('nightSky');
+      if (!sky) return;
+      const star = document.createElement('div');
+      star.className = 'shooting-star';
+      star.style.top = `${Math.random() * 45}%`;
+      star.style.left = `${-10 + Math.random() * 75}%`;
+      sky.appendChild(star);
+      setTimeout(() => star.remove(), 1700);
+    }
+
+    function applyTheme(isNight) {
+      document.body.classList.toggle('theme-night', isNight);
+      const btn = document.getElementById('themeToggleBtn');
+      if (btn) btn.textContent = isNight ? '☀️' : '🌙';
+      const metaTheme = document.querySelector('meta[name="theme-color"]');
+      if (metaTheme) metaTheme.setAttribute('content', isNight ? '#161124' : '#272245');
+      if (isNight) {
+        spawnShootingStar();
+        if (!shootingStarTimer) {
+          shootingStarTimer = setInterval(spawnShootingStar, 4500);
+        }
+      } else if (shootingStarTimer) {
+        clearInterval(shootingStarTimer);
+        shootingStarTimer = null;
+      }
+    }
+
+    function toggleThemeManual() {
+      const next = !document.body.classList.contains('theme-night');
+      try { localStorage.setItem('wegrow_theme_override', next ? 'night' : 'day'); } catch {}
+      applyTheme(next);
+      showToast(next ? 'Βραδινό theme ενεργό ✨' : 'Πρωινό theme ενεργό ☀️');
+    }
+
+    function initDynamicTheme() {
+      let override = null;
+      try { override = localStorage.getItem('wegrow_theme_override'); } catch {}
+      const hour = new Date().getHours();
+      const autoNight = hour >= 20 || hour < 7;
+      applyTheme(override ? override === 'night' : autoNight);
+    }
+
+    function switchTab(tab) {
+      ['home', 'progress', 'calendar'].forEach(t => {
+        const sec = document.getElementById(`tab-${t}`);
+        const nav = document.getElementById(`nav-${t}`);
+        if (sec) sec.classList.toggle('hidden', t !== tab);
+        if (nav) nav.classList.toggle('active', t === tab);
+      });
+      if (tab === 'calendar') renderCalendar();
+      if (tab === 'progress') { renderQuestCard(); renderGoals(); renderFeed(); }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // ---- INIT ----
+    async function loadLiveFeed() {
+      try {
+        const res = await fetch('./assets/live_feed.json', { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (Array.isArray(data.events) && data.events.length) {
+          LIVE_EVENTS.splice(0, LIVE_EVENTS.length, ...data.events.map(e => ({
+            tag: e.tag || 'Event τώρα',
+            title: e.title,
+            detail: e.detail || 'Live από RSS feed',
+            url: e.url
+          })));
+        }
+        if (Array.isArray(data.drops) && data.drops.length) {
+          data.drops.forEach((d, i) => {
+            CULTURE_CATALOG.unshift({
+              id: `live_${i}`,
+              title: d.title,
+              detail: d.detail || 'Live drop',
+              meta: d.tag || 'Live',
+              keywords: ['music', 'live', 'new'],
+              url: d.url
+            });
+          });
+        }
+        updateCountdown(false);
+      } catch {}
+    }
+
+    function init() {
+      applySavedProfile();
+      initDynamicTheme();
+      loadLiveFeed();
+      handleSpotifyCallback();
+      fetchSpotifyPersonalStats();
+      updateCountdown(false);
+      cdTimer = setInterval(() => { state.cdIndex++; updateCountdown(true); }, 12000);
+      setInterval(() => {
+        const modes = getCountdownModes();
+        const cur = modes[state.cdIndex % modes.length];
+        if (cur && cur.type === 'hms') {
+          const valEl = document.getElementById('cdValue');
+          if (valEl) valEl.textContent = cur.value;
+        }
+      }, 1000);
+      renderSotw();
+      renderGlobeFriendChips();
+      setInterval(renderGlobeFriendChips, 30000);
+      initGlobe();
+      renderQuestCard();
+      renderGoals();
+      renderFeed();
+      renderCalendar();
+      if (!loadJSON(STORAGE_KEYS.profile, null)) {
+        openLoginModal(false);
+      }
+    }
+
+    if (document.readyState === 'loading') {
+      window.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
+    }
+  </script>
+</body>
+</html>
